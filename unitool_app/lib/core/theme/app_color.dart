@@ -1,0 +1,16 @@
+import 'package:flutter/material.dart';
+
+class AppColors {
+  // الألوان اللي حددتها في المتطلبات
+  static const Color primary = Color(0xFF1DA5A6);
+  static const Color secondary = Color(0xFF194774);
+  static const Color accent = Color(0xFFFFC83D);
+  static const Color background = Color(0xFFF1F3F5);
+  static const Color text = Color(0xFF2C2C2C);
+
+  // ألوان إضافية للـ Soft UI
+  static const Color white = Colors.white;
+  static const Color grey = Color(0xFF9E9E9E);
+  static const Color error = Color(0xFFE57373);
+  static const Color success = Color(0xFF81C784);
+}
