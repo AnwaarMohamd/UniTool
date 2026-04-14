@@ -49,7 +49,7 @@ class UniToolApp extends StatelessWidget {
       onGenerateRoute: AppRouter.onGenerateRoute,
 
       // البداية من صفحة الـ Login
-      initialRoute: '/onboarding',
+      initialRoute: '/splash',
 
       // إضافة لضمان ثبات أحجام الخطوط على كل الموبايلات
       builder: (context, child) {
