@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/widgets/app_text_feild.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/app_button.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_button.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});

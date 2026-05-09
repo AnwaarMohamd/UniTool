@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/theme/app_text_styles.dart';
+import 'package:unitool_app/core/theme/app_theme.dart';
 import 'config/routes/app_router.dart';
 
 void main() {
@@ -19,31 +21,7 @@ class UniToolApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
 
       // إعدادات الثيم الموحدة للتطبيق
-      theme: ThemeData(
-        useMaterial3: true,
-        primaryColor: AppColors.primary,
-        scaffoldBackgroundColor: AppColors.background,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          secondary: AppColors.secondary,
-          surface: Colors.white,
-        ),
-        // ضبط الخطوط بناءً على اللي عملناه في AppTextStyles
-        textTheme: TextTheme(
-          displayLarge: AppTextStyles.heading1,
-          bodyLarge: AppTextStyles.bodyMedium,
-        ),
-        // شكل الأزرار الافتراضي
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      ),
+      theme: AppTheme.lightTheme,
 
       // Router
       onGenerateRoute: AppRouter.onGenerateRoute,

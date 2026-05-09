@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:unitool_app/features/auth/presentation/screens/splash_screen.dart';
-import '../../features/auth/presentation/screens/login_screen.dart';
-import '../../features/auth/presentation/screens/register_screen.dart';
+import 'package:unitool_app/features/signup/ui/signup_screen.dart';
+import '../../features/login/ui/login_screen.dart';
 import '../../features/auth/presentation/screens/terms_screen.dart';
 import '../../features/auth/presentation/screens/privacy_screen.dart';
 import '../../features/tools/presentation/screens/home_screen.dart';
@@ -15,7 +15,7 @@ class AppRouter {
       case '/login':
         return MaterialPageRoute(builder: (_) => const LoginScreen());
       case '/register':
-        return MaterialPageRoute(builder: (_) => const RegisterScreen());
+        return MaterialPageRoute(builder: (_) => const SignupScreen());
       case '/terms':
         return MaterialPageRoute(builder: (_) => const TermsScreen());
       case '/privacy':
