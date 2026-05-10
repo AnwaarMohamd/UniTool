@@ -1,37 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/widgets/app_text_feild.dart';
+import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 
-class SignupBasicStep extends StatefulWidget {
-  const SignupBasicStep({super.key});
-
-  @override
-  State<SignupBasicStep> createState() => SignupBasicStepState();
-}
-
-class SignupBasicStepState extends State<SignupBasicStep> {
-  final name = TextEditingController();
-  final email = TextEditingController();
-
-  bool validate() {
-    return name.text.isNotEmpty && email.text.contains("@");
-  }
+class BasicStep extends StatelessWidget {
+  const BasicStep({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        AppTextField(
-          hint: "Full Name",
-          icon: Icons.person,
-          controller: name,
-        ),
-        const SizedBox(height: 16),
-        AppTextField(
-          hint: "University Email",
-          icon: Icons.email,
-          controller: email,
-        ),
-      ],
+    final cubit = context.read<SignupCubit>();
+
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          AppTextField(
+            hint: "Full Name",
+            icon: Icons.person,
+            onChanged: cubit.updateName,
+          ),
+
+          const SizedBox(height: 16),
+
+          AppTextField(
+            hint: "University Email",
+            icon: Icons.email,
+            onChanged: cubit.updateEmail,
+          ),
+        ],
+      ),
     );
   }
 }

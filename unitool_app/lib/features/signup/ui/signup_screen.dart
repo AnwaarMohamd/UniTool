@@ -1,96 +1,82 @@
 import 'package:flutter/material.dart';
-import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/core/theme/app_spacing.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/widgets/app_button.dart';
+import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
+import 'package:unitool_app/features/signup/ui/widgets/basic_step.dart';
+import 'package:unitool_app/features/signup/ui/widgets/security_step.dart';
+import 'package:unitool_app/features/signup/ui/widgets/step_indicator.dart';
+import 'package:unitool_app/features/signup/ui/widgets/university_step.dart';
 
-import 'widgets/basic_step.dart';
-import 'widgets/university_step.dart';
-import 'widgets/security_step.dart';
-
-class SignupScreen extends StatefulWidget {
+class SignupScreen extends StatelessWidget {
   const SignupScreen({super.key});
 
   @override
-  State<SignupScreen> createState() => _SignupScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => SignupCubit(),
+      child: const _SignupView(),
+    );
+  }
 }
 
-class _SignupScreenState extends State<SignupScreen> {
-  int currentStep = 0;
-
-  final basicKey = GlobalKey<SignupBasicStepState>();
-  final uniKey = GlobalKey<SignupUniversityStepState>();
-  final securityKey = GlobalKey<SignupSecurityStepState>();
-
-  void nextStep() {
-    bool isValid = false;
-
-    if (currentStep == 0) {
-      isValid = basicKey.currentState!.validate();
-    } else if (currentStep == 1) {
-      isValid = uniKey.currentState!.validate();
-    } else if (currentStep == 2) {
-      isValid = securityKey.currentState!.validate();
-    }
-
-    if (!isValid) return;
-
-    if (currentStep < 2) {
-      setState(() => currentStep++);
-    } else {
-      Navigator.pushReplacementNamed(context, '/home');
-    }
-  }
-
-  void backStep() {
-    if (currentStep > 0) {
-      setState(() => currentStep--);
-    }
-  }
+class _SignupView extends StatelessWidget {
+  const _SignupView();
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<SignupCubit>();
+    final state = context.watch<SignupCubit>().state;
+
     return Scaffold(
       appBar: AppBar(title: const Text("Create Account")),
+
       body: Column(
         children: [
+          /// 🔥 PROGRESS INDICATOR (custom not Stepper ugly)
+          StepProgress(current: state.step),
+
           Expanded(
-            child: Stepper(
-              type: StepperType.horizontal,
-              currentStep: currentStep,
-              onStepContinue: nextStep,
-              onStepCancel: backStep,
-              controlsBuilder: (context, _) {
-                return const SizedBox.shrink();
-              },
-              steps: [
-                Step(
-                  title: const Text("Basic"),
-                  isActive: currentStep >= 0,
-                  content: SignupBasicStep(key: basicKey),
-                ),
-                Step(
-                  title: const Text("University"),
-                  isActive: currentStep >= 1,
-                  content: SignupUniversityStep(key: uniKey),
-                ),
-                Step(
-                  title: const Text("Security"),
-                  isActive: currentStep >= 2,
-                  content: SignupSecurityStep(key: securityKey),
-                ),
-              ],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: _buildStep(state.step),
             ),
           ),
 
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.s24),
-            child: AppButton(
-              text: currentStep == 2 ? "Finish & Register" : "Next",
-              onPressed: nextStep,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                AppButton(
+                  text: state.step == 2 ? "Finish" : "Next",
+                  isLoading: state.loading,
+                  onPressed: cubit.nextStep,
+                ),
+
+                const SizedBox(height: 10),
+
+                if (state.step > 0)
+                  TextButton(
+                    onPressed: cubit.backStep,
+                    child: const Text("Back"),
+                  ),
+              ],
             ),
-          ),
+          )
         ],
       ),
     );
+  }
+
+  Widget _buildStep(int step) {
+    switch (step) {
+      case 0:
+        return const BasicStep();
+      case 1:
+        return const UniversityStep();
+      case 2:
+        return const SecurityStep();
+      default:
+        return const SizedBox();
+    }
   }
 }

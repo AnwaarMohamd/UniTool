@@ -11,6 +11,7 @@ class AppTextField extends StatefulWidget {
     this.validator,
     this.keyboardType,
     this.onChanged,
+    this.suffixIcon,
   });
 
   final String hint;
@@ -20,6 +21,7 @@ class AppTextField extends StatefulWidget {
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final Function(String)? onChanged;
+  final Widget? suffixIcon;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
