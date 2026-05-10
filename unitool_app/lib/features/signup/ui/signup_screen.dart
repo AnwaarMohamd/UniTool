@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/core/widgets/app_text_feild.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/app_button.dart';
+import 'package:unitool_app/core/theme/app_spacing.dart';
+import 'package:unitool_app/core/widgets/app_button.dart';
+
+import 'widgets/basic_step.dart';
+import 'widgets/university_step.dart';
+import 'widgets/security_step.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -13,117 +15,81 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  int _currentStep = 0;
-  bool _agreeToTerms = false;
+  int currentStep = 0;
+
+  final basicKey = GlobalKey<SignupBasicStepState>();
+  final uniKey = GlobalKey<SignupUniversityStepState>();
+  final securityKey = GlobalKey<SignupSecurityStepState>();
+
+  void nextStep() {
+    bool isValid = false;
+
+    if (currentStep == 0) {
+      isValid = basicKey.currentState!.validate();
+    } else if (currentStep == 1) {
+      isValid = uniKey.currentState!.validate();
+    } else if (currentStep == 2) {
+      isValid = securityKey.currentState!.validate();
+    }
+
+    if (!isValid) return;
+
+    if (currentStep < 2) {
+      setState(() => currentStep++);
+    } else {
+      Navigator.pushReplacementNamed(context, '/home');
+    }
+  }
+
+  void backStep() {
+    if (currentStep > 0) {
+      setState(() => currentStep--);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text("Create Account", style: AppTextStyles.heading2),
-      ),
-      body: Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
-        ),
-        child: Stepper(
-          type: StepperType.horizontal,
-          currentStep: _currentStep,
-          onStepContinue: () {
-            if (_currentStep < 2) setState(() => _currentStep += 1);
-          },
-          onStepCancel: () {
-            if (_currentStep > 0) setState(() => _currentStep -= 1);
-          },
-          steps: [
-            Step(
-              isActive: _currentStep >= 0,
-              title: const Text("Basic"),
-              content: Column(
-                children: [
-                  const AppTextField(
-                    hint: "Full Name",
-                    icon: Icons.person_outline,
-                  ),
-                  AppSpacing.verticalS16,
-                  const AppTextField(
-                    hint: "Phone Number",
-                    icon: Icons.phone_android,
-                  ),
-                ],
-              ),
+      appBar: AppBar(title: const Text("Create Account")),
+      body: Column(
+        children: [
+          Expanded(
+            child: Stepper(
+              type: StepperType.horizontal,
+              currentStep: currentStep,
+              onStepContinue: nextStep,
+              onStepCancel: backStep,
+              controlsBuilder: (context, _) {
+                return const SizedBox.shrink();
+              },
+              steps: [
+                Step(
+                  title: const Text("Basic"),
+                  isActive: currentStep >= 0,
+                  content: SignupBasicStep(key: basicKey),
+                ),
+                Step(
+                  title: const Text("University"),
+                  isActive: currentStep >= 1,
+                  content: SignupUniversityStep(key: uniKey),
+                ),
+                Step(
+                  title: const Text("Security"),
+                  isActive: currentStep >= 2,
+                  content: SignupSecurityStep(key: securityKey),
+                ),
+              ],
             ),
-            Step(
-              isActive: _currentStep >= 1,
-              title: const Text("Uni"),
-              content: Column(
-                children: [
-                  const AppTextField(
-                    hint: "University Email",
-                    icon: Icons.school_outlined,
-                  ),
-                  AppSpacing.verticalS16,
-                  const AppTextField(
-                    hint: "Student ID Number",
-                    icon: Icons.badge_outlined,
-                  ),
-                ],
-              ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.s24),
+            child: AppButton(
+              text: currentStep == 2 ? "Finish & Register" : "Next",
+              onPressed: nextStep,
             ),
-            Step(
-              isActive: _currentStep >= 2,
-              title: const Text("Verify"),
-              content: Column(
-                children: [
-                  const AppTextField(
-                    hint: "Password",
-                    icon: Icons.lock_outline,
-                    isPassword: true,
-                  ),
-                  AppSpacing.verticalS16,
-                  CheckboxListTile(
-                    value: _agreeToTerms,
-                    onChanged: (val) => setState(() => _agreeToTerms = val!),
-                    title: Wrap(
-                      children: [
-                        const Text("I agree to the "),
-                        GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/terms'),
-                          child: const Text(
-                            "Terms",
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const Text(" and "),
-                        GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/privacy'),
-                          child: const Text(
-                            "Privacy Policy",
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                  AppSpacing.verticalS24,
-                  AppButton(
-                    text: "Finish & Register",
-                    onPressed: _agreeToTerms
-                        ? () => Navigator.pushNamed(context, '/home')
-                        : () {},
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
