@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-
+import 'package:unitool_app/core/theme/app_color.dart';
+import 'package:unitool_app/core/theme/app_spacing.dart';
+import 'package:unitool_app/core/theme/app_text_styles.dart';
 import 'package:unitool_app/features/signup/data/universities_data.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 
@@ -13,87 +16,309 @@ class UniversityStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<SignupCubit>();
     final state = context.watch<SignupCubit>().state;
+
     final picker = ImagePicker();
+
+    final universityFormKey = GlobalKey<FormState>();
 
     final faculties = egyptUniversities[state.university] ?? [];
 
     return Padding(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          DropdownButtonFormField(
-            decoration: InputDecoration(
-              labelText: "University",
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+
+      child: Form(
+        key: universityFormKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "University Information",
+                style: AppTextStyles.heading2.copyWith(
+                  color: AppColors.secondary,
+                ),
               ),
-            ),
-            value: state.university,
-            items: egyptUniversities.keys
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
-            onChanged: (v) => cubit.updateUniversity(v!),
-          ),
 
-          const SizedBox(height: 16),
+              AppSpacing.verticalS12,
 
-          DropdownButtonFormField(
-            decoration: InputDecoration(
-              labelText: "Faculty",
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+              Text(
+                "Complete your academic details to continue.",
+                style: AppTextStyles.bodyMedium,
               ),
-            ),
-            value: state.faculty,
-            items: faculties
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
-            onChanged: (v) => cubit.updateFaculty(v!),
-          ),
 
-          const SizedBox(height: 16),
+              AppSpacing.verticalS24,
 
-          GestureDetector(
-            onTap: () async {
-              final image = await picker.pickImage(source: ImageSource.gallery);
-
-              if (image != null) {
-                cubit.updateImage(image.path);
-              }
-            },
-            child: Container(
-              height: 120,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                border: Border.all(),
-                borderRadius: BorderRadius.circular(12),
+              /// UNIVERSITY
+              Text(
+                "University",
+                style: AppTextStyles.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Student ID (Karnay)",
-                    style: TextStyle(fontWeight: FontWeight.w600),
+
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: state.university,
+
+                decoration: InputDecoration(
+                  hintText: "Select your university",
+                  hintStyle: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.hint,
                   ),
 
-                  const SizedBox(height: 8),
+                  filled: true,
+                  fillColor: AppColors.white,
 
-                  Container(
-                    height: 120,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
                     ),
-                    child: state.idImagePath == null
-                        ? const Center(child: Text("Tap to upload ID"))
-                        : Image.file(File(state.idImagePath!)),
                   ),
-                ],
+                ),
+
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.primary,
+                ),
+
+                items: egyptUniversities.keys
+                    .map(
+                      (e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(e, style: AppTextStyles.bodyLarge),
+                      ),
+                    )
+                    .toList(),
+
+                onChanged: (v) {
+                  if (v != null) {
+                    cubit.updateUniversity(v);
+                  }
+                },
               ),
-            ),
+
+              AppSpacing.verticalS24,
+
+              /// FACULTY
+              Text(
+                "Faculty",
+                style: AppTextStyles.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: state.faculty,
+
+                decoration: InputDecoration(
+                  hintText: "Select your faculty",
+
+                  hintStyle: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.hint,
+                  ),
+
+                  filled: true,
+                  fillColor: AppColors.white,
+
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.primary,
+                ),
+
+                items: faculties
+                    .map(
+                      (e) => DropdownMenuItem(
+                        value: e,
+                        child: Text(e, style: AppTextStyles.bodyLarge),
+                      ),
+                    )
+                    .toList(),
+
+                onChanged: (v) {
+                  if (v != null) {
+                    cubit.updateFaculty(v);
+                  }
+                },
+              ),
+
+              AppSpacing.verticalS32,
+
+              /// STUDENT ID TITLE
+              Text(
+                "Student ID (Karnay)",
+                style: AppTextStyles.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                "Upload a clear image of your university ID.",
+                style: AppTextStyles.bodyMedium,
+              ),
+
+              AppSpacing.verticalS16,
+
+              /// IMAGE PICKER
+              GestureDetector(
+                onTap: () async {
+                  final image = await picker.pickImage(
+                    source: ImageSource.gallery,
+                  );
+
+                  if (image != null) {
+                    cubit.updateImage(image.path);
+                  }
+                },
+
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+
+                  height: 220,
+                  width: double.infinity,
+
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+
+                    borderRadius: BorderRadius.circular(24),
+
+                    border: Border.all(
+                      color: state.idImagePath == null
+                          ? AppColors.border
+                          : AppColors.primary,
+                      width: 1.5,
+                    ),
+
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withOpacity(0.05),
+                        blurRadius: 15,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+
+                  child: state.idImagePath == null
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              height: 70,
+                              width: 70,
+
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+
+                              child: const Icon(
+                                Icons.upload_rounded,
+                                size: 34,
+                                color: AppColors.primary,
+                              ),
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            Text(
+                              "Tap to Upload",
+                              style: AppTextStyles.bodyLarge.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            Text(
+                              "PNG, JPG or JPEG",
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                          ],
+                        )
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(
+                                File(state.idImagePath!),
+                                fit: BoxFit.cover,
+                              ),
+
+                              Positioned(
+                                top: 12,
+                                right: 12,
+
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+
+                                  child: IconButton(
+                                    onPressed: () async {
+                                      final image = await picker.pickImage(
+                                        source: ImageSource.gallery,
+                                      );
+
+                                      if (image != null) {
+                                        cubit.updateImage(image.path);
+                                      }
+                                    },
+
+                                    icon: const Icon(
+                                      Icons.edit_rounded,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

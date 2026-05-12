@@ -4,7 +4,7 @@ import 'signup_state.dart';
 
 class SignupCubit extends Cubit<SignupState> {
   SignupCubit() : super(const SignupState());
-
+  // bool _isPickingImage = false;
   void nextStep() {
     if (!validateStep()) return;
 
@@ -29,17 +29,15 @@ class SignupCubit extends Cubit<SignupState> {
 
   void updateFaculty(String v) => emit(state.copyWith(faculty: v));
 
-  void updateImage(String path) =>
-      emit(state.copyWith(idImagePath: path));
+  void updateImage(String path) => emit(state.copyWith(idImagePath: path));
 
-  void updatePassword(String v) =>
-      emit(state.copyWith(password: v));
+  void updatePassword(String v) => emit(state.copyWith(password: v));
 
-  void updateConfirm(String v) =>
-      emit(state.copyWith(confirmPassword: v));
+  void updateConfirm(String v) => emit(state.copyWith(confirmPassword: v));
 
-  void toggleAgree(bool v) =>
-      emit(state.copyWith(agree: v));
+  void updateTermsAgreement(bool? value) {
+    emit(state.copyWith(agreeToTerms: value ?? false));
+  }
 
   bool validateStep() {
     switch (state.step) {
@@ -54,8 +52,7 @@ class SignupCubit extends Cubit<SignupState> {
       case 2:
         return state.password.length >= 6 &&
             state.password == state.confirmPassword &&
-            state.agree;
-
+            state.agreeToTerms;
       default:
         return false;
     }
@@ -71,7 +68,6 @@ class SignupCubit extends Cubit<SignupState> {
       /// 3. save profile table
 
       await Future.delayed(const Duration(seconds: 2));
-
     } finally {
       emit(state.copyWith(loading: false));
     }

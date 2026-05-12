@@ -6,6 +6,8 @@ class AppSpacing {
   static const double s8 = 8.0;
   static const double s12 = 12.0;
   static const double s16 = 16.0;
+  static const double s20 = 16.0;
+
   static const double s24 = 24.0;
   static const double s32 = 32.0;
   static const double s40 = 40.0;
@@ -16,6 +18,9 @@ class AppSpacing {
   static const verticalS8 = SizedBox(height: s8);
   static const verticalS12 = SizedBox(height: s12);
   static const verticalS16 = SizedBox(height: s16);
+  
+  static const verticalS20 = SizedBox(height: s20);
+
   static const verticalS24 = SizedBox(height: s24);
   static const verticalS32 = SizedBox(height: s32);
   static const verticalS40 = SizedBox(height: s40);

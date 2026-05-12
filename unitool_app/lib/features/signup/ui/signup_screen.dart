@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/widgets/app_button.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 import 'package:unitool_app/features/signup/ui/widgets/basic_step.dart';
@@ -49,7 +50,20 @@ class _SignupView extends StatelessWidget {
                 AppButton(
                   text: state.step == 2 ? "Finish" : "Next",
                   isLoading: state.loading,
-                  onPressed: cubit.nextStep,
+                  onPressed: () async {
+                    if (state.step == 2) {
+                      await showSuccessDialog(
+                        context,
+                        title: "Account Created",
+                        message:
+                            "Your UniTool account has been created successfully.",
+                      );
+
+                      Navigator.pushReplacementNamed(context, '/login');
+                    } else {
+                      cubit.nextStep();
+                    }
+                  },
                 ),
 
                 const SizedBox(height: 10),
@@ -61,7 +75,7 @@ class _SignupView extends StatelessWidget {
                   ),
               ],
             ),
-          )
+          ),
         ],
       ),
     );

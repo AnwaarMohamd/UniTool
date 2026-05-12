@@ -12,9 +12,10 @@ class SignupState {
   final String password;
   final String confirmPassword;
 
-  final bool agree;
 
   final bool loading;
+
+  final bool agreeToTerms;
 
   const SignupState({
     this.step = 0,
@@ -25,8 +26,8 @@ class SignupState {
     this.idImagePath,
     this.password = '',
     this.confirmPassword = '',
-    this.agree = false,
     this.loading = false,
+    this.agreeToTerms = false, 
   });
 
   SignupState copyWith({
@@ -38,8 +39,8 @@ class SignupState {
     String? idImagePath,
     String? password,
     String? confirmPassword,
-    bool? agree,
     bool? loading,
+    bool? agreeToTerms, 
   }) {
     return SignupState(
       step: step ?? this.step,
@@ -50,8 +51,9 @@ class SignupState {
       idImagePath: idImagePath ?? this.idImagePath,
       password: password ?? this.password,
       confirmPassword: confirmPassword ?? this.confirmPassword,
-      agree: agree ?? this.agree,
       loading: loading ?? this.loading,
+      agreeToTerms:
+          agreeToTerms ?? this.agreeToTerms, // ✨ ودي
     );
   }
 }
