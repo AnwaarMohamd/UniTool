@@ -12,7 +12,7 @@ class BasicStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<SignupCubit>();
-
+ 
     final basicFormKey = GlobalKey<FormState>();
 
     return Padding(
@@ -31,7 +31,7 @@ class BasicStep extends StatelessWidget {
 
               /// TITLE
               Text(
-                "Let's Get Started 👋",
+                "Let's Get Started",
                 style: AppTextStyles.heading1.copyWith(
                   color: AppColors.secondary,
                   fontSize: 30,

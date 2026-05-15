@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/core/theme/app_text_styles.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:unitool_app/core/constants/app_strings.dart';
+import 'package:unitool_app/core/services/auth_service.dart';
 import 'package:unitool_app/core/theme/app_theme.dart';
 import 'config/routes/app_router.dart';
 
-void main() {
-  //TODO : Initialize any services or dependencies here if needed (Supabase, Firebase, Hive, etc.)
+void main() async {
+  await Supabase.initialize(
+    url: AppStrings.supabaseUrl,
+    anonKey: AppStrings.supabaseKey,
+  );
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const UniToolApp());
 }
@@ -31,6 +34,10 @@ class UniToolApp extends StatelessWidget {
 
       // إضافة لضمان ثبات أحجام الخطوط على كل الموبايلات
       builder: (context, child) {
+        // Setup Auth Listener
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          AuthService.setupAuthListener(context);
+        });
         return MediaQuery(
           data: MediaQuery.of(
             context,

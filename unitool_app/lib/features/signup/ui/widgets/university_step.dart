@@ -61,7 +61,7 @@ class UniversityStep extends StatelessWidget {
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
-                value: state.university,
+                initialValue: state.university,
 
                 decoration: InputDecoration(
                   hintText: "Select your university",
@@ -125,7 +125,7 @@ class UniversityStep extends StatelessWidget {
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
-                value: state.faculty,
+                initialValue: state.faculty,
 
                 decoration: InputDecoration(
                   hintText: "Select your faculty",

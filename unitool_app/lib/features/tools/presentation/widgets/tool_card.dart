@@ -4,7 +4,7 @@ import 'package:unitool_app/features/tools/data/models/tool_model.dart';
 
 class ToolCard extends StatelessWidget {
   final ToolModel tool;
-  const ToolCard({required this.tool});
+  const ToolCard({super.key, required this.tool});
 
   @override
   Widget build(BuildContext context) {

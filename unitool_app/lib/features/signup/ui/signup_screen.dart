@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:unitool_app/core/helpers/error_dialog.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
+import 'package:unitool_app/core/theme/app_spacing.dart';
 import 'package:unitool_app/core/widgets/app_button.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 import 'package:unitool_app/features/signup/ui/widgets/basic_step.dart';
@@ -25,15 +27,39 @@ class _SignupView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<SignupCubit>();
     final state = context.watch<SignupCubit>().state;
+    final cubit = context.read<SignupCubit>();
+
+    // Handle Error
+    if (state.errorMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        showErrorDialog(
+          context,
+          title: "Sign Up Failed",
+          message: state.errorMessage!,
+          onPressed: () => cubit.emit(state.copyWith(errorMessage: null)),
+        );
+      });
+    }
+
+    // Handle Success
+    if (state.success) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await showSuccessDialog(
+          context,
+          title: "Account Created",
+          message: "Your UniTool account has been created successfully.",
+        );
+        Navigator.pushReplacementNamed(context, '/login');
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text("Create Account")),
 
       body: Column(
         children: [
-          /// 🔥 PROGRESS INDICATOR (custom not Stepper ugly)
+          /// Progress Indicator
           StepProgress(current: state.step),
 
           Expanded(
@@ -47,31 +73,37 @@ class _SignupView extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
+                /// Main Button (Next / Finish)
                 AppButton(
                   text: state.step == 2 ? "Finish" : "Next",
                   isLoading: state.loading,
                   onPressed: () async {
                     if (state.step == 2) {
-                      await showSuccessDialog(
-                        context,
-                        title: "Account Created",
-                        message:
-                            "Your UniTool account has been created successfully.",
-                      );
-
-                      Navigator.pushReplacementNamed(context, '/login');
+                      await cubit.submit();
                     } else {
                       cubit.nextStep();
                     }
                   },
                 ),
 
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
 
+                /// Back Button
                 if (state.step > 0)
                   TextButton(
                     onPressed: cubit.backStep,
                     child: const Text("Back"),
+                  ),
+
+                AppSpacing.verticalS16,
+
+                /// Google Button (يظهر فقط في الخطوة الأولى)
+                if (state.step == 0)
+                  AppButton(
+                    text: "Continue with Google",
+                    isLoading: state.loading,
+                    onPressed: cubit.signUpWithGoogle,
+                    // يمكنك تعديل الـ style ليكون أزرق أو مع أيقونة Google
                   ),
               ],
             ),

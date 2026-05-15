@@ -1,21 +1,19 @@
-class SignupState {
-  final int step;
+import 'package:equatable/equatable.dart';
 
+class SignupState extends Equatable {
+  final int step;
   final String name;
   final String email;
-
   final String? university;
   final String? faculty;
-
   final String? idImagePath;
-
   final String password;
   final String confirmPassword;
-
-
   final bool loading;
-
   final bool agreeToTerms;
+  final bool isGoogleUser;
+  final String? errorMessage;
+  final bool success;
 
   const SignupState({
     this.step = 0,
@@ -27,7 +25,10 @@ class SignupState {
     this.password = '',
     this.confirmPassword = '',
     this.loading = false,
-    this.agreeToTerms = false, 
+    this.agreeToTerms = false,
+    this.isGoogleUser = false,
+    this.errorMessage,
+    this.success = false,
   });
 
   SignupState copyWith({
@@ -40,7 +41,10 @@ class SignupState {
     String? password,
     String? confirmPassword,
     bool? loading,
-    bool? agreeToTerms, 
+    bool? agreeToTerms,
+    bool? isGoogleUser,
+    String? errorMessage,
+    bool? success,
   }) {
     return SignupState(
       step: step ?? this.step,
@@ -52,8 +56,27 @@ class SignupState {
       password: password ?? this.password,
       confirmPassword: confirmPassword ?? this.confirmPassword,
       loading: loading ?? this.loading,
-      agreeToTerms:
-          agreeToTerms ?? this.agreeToTerms, // ✨ ودي
+      agreeToTerms: agreeToTerms ?? this.agreeToTerms,
+      isGoogleUser: isGoogleUser ?? this.isGoogleUser,
+      errorMessage: errorMessage,
+      success: success ?? this.success,
     );
   }
+
+  @override
+  List<Object?> get props => [
+    step,
+    name,
+    email,
+    university,
+    faculty,
+    idImagePath,
+    password,
+    confirmPassword,
+    loading,
+    agreeToTerms,
+    isGoogleUser,
+    errorMessage,
+    success,
+  ];
 }
