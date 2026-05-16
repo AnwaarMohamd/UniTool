@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 
+import 'package:unitool_app/core/helpers/cache_helper.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -12,6 +13,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
+
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
 
@@ -24,15 +26,31 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(seconds: 2),
     );
 
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _fadeAnimation =
+        CurvedAnimation(parent: _controller, curve: Curves.easeIn);
 
     _controller.forward();
 
     Future.delayed(const Duration(seconds: 3), () {
+
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/onboarding');
+
+        bool visited =
+            CacheHelper.getData(key: 'onBoardingVisited') ?? false;
+
+        if (visited) {
+          Navigator.pushReplacementNamed(context, '/login');
+        } else {
+          Navigator.pushReplacementNamed(context, '/onboarding');
+        }
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -41,20 +59,26 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.primary, AppColors.secondary],
+            colors: [
+              AppColors.primary,
+              AppColors.secondary,
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
         ),
+
         child: Center(
           child: FadeTransition(
             opacity: _fadeAnimation,
+
             child: ScaleTransition(
               scale: _fadeAnimation,
+
               child: Image.asset(
                 'assets/images/logo.png',
                 width: 200,
-              ), // Your provided logo
+              ),
             ),
           ),
         ),

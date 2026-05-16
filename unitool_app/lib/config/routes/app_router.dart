@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:unitool_app/features/auth/presentation/screens/onboarding_screen.dart';
-import 'package:unitool_app/features/auth/presentation/screens/splash_screen.dart';
+import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
+import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
 import '../../features/login/ui/login_screen.dart';
 import '../../features/auth/presentation/screens/terms_screen.dart';
