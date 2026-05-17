@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
-import 'package:unitool_app/core/helpers/success_dialog.dart';
+import 'package:unitool_app/core/helpers/verfication_dialog.dart';
 import 'package:unitool_app/core/theme/app_spacing.dart';
 import 'package:unitool_app/core/widgets/app_button.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
@@ -22,8 +22,20 @@ class SignupScreen extends StatelessWidget {
   }
 }
 
-class _SignupView extends StatelessWidget {
+class _SignupView extends StatefulWidget {
   const _SignupView();
+
+  @override
+  State<_SignupView> createState() => _SignupViewState();
+}
+
+class _SignupViewState extends State<_SignupView> {
+  @override
+  void initState() {
+    super.initState();
+
+    context.read<SignupCubit>().checkGoogleUser();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,15 +57,28 @@ class _SignupView extends StatelessWidget {
     // Handle Success
     if (state.success) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await showSuccessDialog(
+        await showVerificationDialog(
           context,
-          title: "Account Created",
-          message: "Your UniTool account has been created successfully.",
+
+          title: "Verify Your Email",
+
+          message:
+              "We've sent a verification link to your university email.\n\nPlease verify your account before logging in to UniTool.",
+
+          buttonText: "Continue",
+
+          onPressed: () {
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+
+              '/login',
+
+              (route) => false,
+            );
+          },
         );
-        Navigator.pushReplacementNamed(context, '/login');
       });
     }
-
     return Scaffold(
       appBar: AppBar(title: const Text("Create Account")),
 
@@ -102,8 +127,13 @@ class _SignupView extends StatelessWidget {
                   AppButton(
                     text: "Continue with Google",
                     isLoading: state.loading,
-                    onPressed: cubit.signUpWithGoogle,
-                    // يمكنك تعديل الـ style ليكون أزرق أو مع أيقونة Google
+                    onPressed: () async {
+                      await cubit.signUpWithGoogle();
+
+                      if (context.mounted) {
+                        Navigator.pushReplacementNamed(context, '/authGate');
+                      }
+                    }, // يمكنك تعديل الـ style ليكون أزرق أو مع أيقونة Google
                   ),
               ],
             ),

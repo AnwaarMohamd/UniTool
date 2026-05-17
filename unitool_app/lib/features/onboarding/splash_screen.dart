@@ -13,7 +13,6 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
 
@@ -26,20 +25,16 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(seconds: 2),
     );
 
-    _fadeAnimation =
-        CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
 
     _controller.forward();
 
     Future.delayed(const Duration(seconds: 3), () {
-
       if (mounted) {
-
-        bool visited =
-            CacheHelper.getData(key: 'onBoardingVisited') ?? false;
+        bool visited = CacheHelper.getData(key: 'onBoardingVisited') ?? false;
 
         if (visited) {
-          Navigator.pushReplacementNamed(context, '/login');
+          Navigator.pushReplacementNamed(context, '/authGate');
         } else {
           Navigator.pushReplacementNamed(context, '/onboarding');
         }
@@ -59,10 +54,7 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              AppColors.primary,
-              AppColors.secondary,
-            ],
+            colors: [AppColors.primary, AppColors.secondary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -75,10 +67,7 @@ class _SplashScreenState extends State<SplashScreen>
             child: ScaleTransition(
               scale: _fadeAnimation,
 
-              child: Image.asset(
-                'assets/images/logo.png',
-                width: 200,
-              ),
+              child: Image.asset('assets/images/logo.png', width: 200),
             ),
           ),
         ),

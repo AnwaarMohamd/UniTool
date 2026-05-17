@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/constants/app_strings.dart';
 import 'package:unitool_app/core/helpers/cache_helper.dart';
-import 'package:unitool_app/core/services/auth_service.dart';
 import 'package:unitool_app/core/theme/app_theme.dart';
-
+import 'package:unitool_app/core/services/navigation_service.dart';
 import 'config/routes/app_router.dart';
 
 void main() async {
@@ -28,6 +27,7 @@ class UniToolApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: NavigationService.navigatorKey,
       title: 'UniTool',
       debugShowCheckedModeBanner: false,
 
@@ -39,7 +39,7 @@ class UniToolApp extends StatelessWidget {
 
       builder: (context, child) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          AuthService.setupAuthListener(context);
+          // AuthService.setupAuthListener();
         });
 
         return MediaQuery(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unitool_app/core/services/auth_gate_screen.dart';
 import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
@@ -22,6 +23,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const PrivacyScreen());
       case '/home':
         return MaterialPageRoute(builder: (_) => const HomeScreen());
+      case '/authGate':
+        return MaterialPageRoute(builder: (_) => const AuthGateScreen());
       default:
         return MaterialPageRoute(builder: (_) => const SplashScreen());
     }

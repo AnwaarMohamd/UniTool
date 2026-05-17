@@ -36,6 +36,29 @@ class SignupCubit extends Cubit<SignupState> {
   void updateTermsAgreement(bool? value) =>
       emit(state.copyWith(agreeToTerms: value ?? false));
 
+  // ==================== Check Google User====================
+
+  Future<void> checkGoogleUser() async {
+    final user = Supabase.instance.client.auth.currentUser;
+
+    if (user != null) {
+      emit(
+        state.copyWith(
+          step: 1,
+
+          name:
+              user.userMetadata?['full_name'] ??
+              user.userMetadata?['name'] ??
+              '',
+
+          email: user.email ?? '',
+
+          isGoogleUser: true,
+        ),
+      );
+    }
+  }
+
   // ==================== Google Sign Up ====================
   Future<void> signUpWithGoogle() async {
     emit(state.copyWith(loading: true, errorMessage: null));
@@ -88,31 +111,79 @@ class SignupCubit extends Cubit<SignupState> {
   // ==================== Final Submit ====================
   // داخل submit()
   Future<void> submit() async {
+    print("SUBMIT START");
+
     emit(state.copyWith(loading: true, errorMessage: null));
 
     try {
-      final currentUser = Supabase.instance.client.auth.currentUser;
-      if (currentUser == null) throw Exception("No authenticated user");
+      User? currentUser;
 
+      /// EMAIL SIGNUP
+      if (!state.isGoogleUser) {
+        print("EMAIL SIGNUP");
+
+        final response = await _repository.signUpWithEmail(
+          email: state.email,
+          password: state.password,
+          fullName: state.name,
+        );
+
+        currentUser = response.user;
+
+        print("USER => $currentUser");
+
+        if (currentUser == null) {
+          throw Exception("Failed to create account");
+        }
+      } else {
+        print("GOOGLE USER");
+
+        currentUser = Supabase.instance.client.auth.currentUser;
+
+        print("CURRENT USER => $currentUser");
+
+        if (currentUser == null) {
+          throw Exception("Google authentication failed");
+        }
+      }
+
+      /// IMAGE
       String? imageUrl;
+
       if (state.idImagePath != null) {
+        print("UPLOAD IMAGE");
+
         imageUrl = await _repository.uploadStudentId(
           state.idImagePath!,
           currentUser.id,
         );
+
+        print("IMAGE URL => $imageUrl");
       }
+
+      /// SAVE PROFILE
+      print("SAVE PROFILE");
 
       await _repository.saveUserProfile(
         userId: currentUser.id,
+
         fullName: state.name,
+
         email: state.email,
+
         university: state.university!,
+
         faculty: state.faculty!,
+
         studentIdUrl: imageUrl ?? '',
       );
 
+      print("PROFILE SAVED");
+
       emit(state.copyWith(success: true));
     } catch (e) {
+      print("ERROR => $e");
+
       emit(state.copyWith(errorMessage: e.toString()));
     } finally {
       emit(state.copyWith(loading: false));
