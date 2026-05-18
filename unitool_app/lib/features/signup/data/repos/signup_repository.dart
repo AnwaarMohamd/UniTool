@@ -60,7 +60,7 @@ class SignupRepository {
       'email': email,
       'university': university,
       'faculty': faculty,
-      'student_id_url': studentIdUrl,
+      'student_id_path': studentIdUrl,
       'updated_at': DateTime.now().toIso8601String(),
     });
   }

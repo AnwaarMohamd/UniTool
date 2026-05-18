@@ -1,0 +1,31 @@
+// lib/features/profile/data/models/user_profile_model.dart
+
+class UserProfileModel {
+  final String id;
+  final String fullName;
+  final String email;
+  final String university;
+  final String faculty;
+  final String studentIdUrl;
+
+  const UserProfileModel({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.university,
+    required this.faculty,
+    required this.studentIdUrl,
+  });
+
+  // تحويل البيانات القادمة من ديسيبل Supabase Map إلى Model object
+  factory UserProfileModel.fromJson(Map<String, dynamic> json, String authEmail) {
+    return UserProfileModel(
+      id: json['id'] ?? '',
+      fullName: json['full_name'] ?? json['name'] ?? 'User',
+      email: json['email'] ?? authEmail,
+      university: json['university'] ?? 'University',
+      faculty: json['faculty'] ?? 'Faculty',
+      studentIdUrl: json['student_id_url'] ?? '',
+    );
+  }
+}

@@ -1,60 +1,74 @@
+// lib/features/tools/data/models/tool_model.dart
 class ToolModel {
   final String id;
-  final String title;
-  final String image;
-  final double price;
-  final String priceUnit;
-  final double rating;
-  final String location;
+  final String name;
   final String category;
-  final String type; // 'rent' or 'sell'
-  final Owner owner;
+  final String location;
+  final double price;
+  final String priceUnit; // "week", "month", "item"
+  final double rating;
+  final String imageUrl;
+  final bool isRent; // true for Rent, false for Buy
+  final bool isAvailable;
 
-  ToolModel({
+  const ToolModel({
     required this.id,
-    required this.title,
-    required this.image,
+    required this.name,
+    required this.category,
+    required this.location,
     required this.price,
     required this.priceUnit,
     required this.rating,
-    required this.location,
-    required this.category,
-    required this.type,
-    required this.owner,
+    required this.imageUrl,
+    required this.isRent,
+    this.isAvailable = true,
   });
 }
 
-class Owner {
-  final String name;
-  final String avatar;
-  Owner({required this.name, required this.avatar});
-}
-
-// الـ Mock Data اللي طلبتيها بفلاتر
+// Global mockup database matching UI screenshots completely
 final List<ToolModel> mockTools = [
-  ToolModel(
-    id: "1",
-    title: "Arduino Starter Kit",
-    image: "assets/images/arduino.jpg",
-    price: 8,
-    priceUnit: "week",
+  const ToolModel(
+    id: '1',
+    name: 'Arduino Starter Kit',
+    category: 'Electronics',
+    location: 'Engineering Building',
+    price: 8.0,
+    priceUnit: 'week',
     rating: 4.8,
-    location: "Engineering Building",
-    category: "Electronics",
-    type: "rent",
-    owner: Owner(name: "Ahmed K.", avatar: "🧑‍💻"),
+    imageUrl: 'https://images.unsplash.com/photo-1608564614172-4699958e49d1?q=80&w=300',
+    isRent: true,
   ),
-  ToolModel(
-    id: "2",
-    title: "Chemistry Lab Kit",
-    image: "assets/images/labkit.jpg",
-    price: 25,
-    priceUnit: "month",
+  const ToolModel(
+    id: '2',
+    name: 'Chemistry Lab Kit',
+    category: 'Lab',
+    location: 'Science Campus',
+    price: 25.0,
+    priceUnit: 'month',
     rating: 4.5,
-    location: "Science Campus",
-    category: "Lab",
-    type: "rent",
-    owner: Owner(name: "Sara M.", avatar: "👩‍🔬"),
+    imageUrl: 'https://images.unsplash.com/photo-1516321165247-4aa89a48be28?q=80&w=300',
+    isRent: true,
   ),
-  //TODO: Add more mock tools here for testing
+  const ToolModel(
+    id: '3',
+    name: 'Drafting Compass Set',
+    category: 'Drawing',
+    location: 'Arts Building',
+    price: 12.0,
+    priceUnit: 'item',
+    rating: 4.9,
+    imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?q=80&w=300',
+    isRent: false,
+  ),
+  const ToolModel(
+    id: '4',
+    name: 'Scientific Calculator',
+    category: 'Electronics',
+    location: 'Main Library',
+    price: 5.0,
+    priceUnit: 'week',
+    rating: 4.7,
+    imageUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=300',
+    isRent: true,
+  ),
 ];
