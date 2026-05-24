@@ -1,9 +1,9 @@
-// lib/features/home/presentation/widgets/recommended_banner.dart
-
 import 'package:flutter/material.dart';
 
 class RecommendedBanner extends StatelessWidget {
-  const RecommendedBanner({super.key});
+  final String faculty;
+
+  const RecommendedBanner({super.key, required this.faculty});
 
   @override
   Widget build(BuildContext context) {
@@ -34,11 +34,11 @@ class RecommendedBanner extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     "Recommended for you",
                     style: TextStyle(
                       color: Colors.white,
@@ -46,10 +46,14 @@ class RecommendedBanner extends StatelessWidget {
                       fontSize: 16,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
-                    "Based on your Engineering courses",
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                    "Based on your $faculty courses",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),

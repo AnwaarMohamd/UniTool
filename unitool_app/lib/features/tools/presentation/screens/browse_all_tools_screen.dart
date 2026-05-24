@@ -2,67 +2,62 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/theme/app_spacing.dart';
-import 'package:unitool_app/features/tools/data/models/tool_model.dart';
-import 'package:unitool_app/features/tools/presentation/widgets/tool_card.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
+import 'package:unitool_app/features/home/presentation/widgets/tool_card.dart';
 
 class BrowseAllToolsScreen extends StatelessWidget {
-  const BrowseAllToolsScreen({super.key});
+  final List<ToolModel> tools;
+
+  const BrowseAllToolsScreen({super.key, this.tools = const []});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Browse All Tools", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
+        title: const Text("Browse All Tools", style: TextStyle(fontWeight: FontWeight.bold)),
         elevation: 0,
-        backgroundColor: Colors.transparent,
       ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Search Input field component
             TextField(
               decoration: InputDecoration(
                 hintText: "Search for equipment, kits...",
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                fillColor: Colors.white,
+                prefixIcon: const Icon(Icons.search),
                 filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
               ),
             ),
-            AppSpacing.verticalS20,
+            AppSpacing.verticalS16,
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  "${mockTools.length} tools available", 
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.text)
-                ),
-                IconButton(
-                  icon: const Icon(Icons.tune, color: AppColors.primary),
-                  onPressed: () {}, // Optional filter sheet action trigger
-                )
+                Text("${tools.length} tools available", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                IconButton(icon: const Icon(Icons.tune), onPressed: () {}),
               ],
             ),
-            AppSpacing.verticalS12,
             Expanded(
-              child: GridView.builder(
-                padding: const EdgeInsets.only(bottom: 90), // Added spacing clearance for the Docked FAB
-                physics: const BouncingScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.76,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                ),
-                itemCount: mockTools.length,
-                itemBuilder: (context, index) => ToolCard(tool: mockTools[index]),
-              ),
+              child: tools.isEmpty
+                  ? const Center(child: Text("No tools available yet", style: TextStyle(fontSize: 18)))
+                  : GridView.builder(
+                      padding: const EdgeInsets.only(bottom: 80),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 0.72,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 16,
+                      ),
+                      itemCount: tools.length,
+                      itemBuilder: (context, index) => ToolCard(
+                        tool: tools[index],
+                        isFavorite: false,
+                        onFavoriteToggle: () {},
+                      ),
+                    ),
             ),
           ],
         ),

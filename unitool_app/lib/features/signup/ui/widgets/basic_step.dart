@@ -6,9 +6,14 @@ import 'package:unitool_app/core/theme/app_text_styles.dart';
 import 'package:unitool_app/core/widgets/app_text_feild.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 
-class BasicStep extends StatelessWidget {
+class BasicStep extends StatefulWidget {
   const BasicStep({super.key});
 
+  @override
+  State<BasicStep> createState() => _BasicStepState();
+}
+
+class _BasicStepState extends State<BasicStep> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<SignupCubit>();

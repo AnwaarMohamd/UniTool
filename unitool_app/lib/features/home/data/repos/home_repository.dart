@@ -1,14 +1,41 @@
 // lib/features/home/data/repos/home_repository.dart
-
-import 'package:unitool_app/features/tools/data/models/tool_model.dart'; // مسار الـ mockTools الحالي بتاعك
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 
 class HomeRepository {
-  /// جلب الأدوات المتاحة (جاهزة للربط مع Supabase لاحقاً)
-  Future<List<ToolModel>> fetchHomeTools() async {
-    // محاكاة تأخير شبكة بسيط لجعل تجربة المستخدم حقيقية أثناء التحميل
-    await Future.delayed(const Duration(milliseconds: 400));
+  final SupabaseClient _supabaseClient;
 
-    // حالياً بنرجع الـ mockTools اللي عندك، ومستقبلاً هتستبدليها بـ Supabase client query
-    return mockTools;
+  HomeRepository({SupabaseClient? supabaseClient})
+      : _supabaseClient = supabaseClient ?? Supabase.instance.client;
+
+  Future<List<ToolModel>> fetchHomeTools() async {
+    try {
+      final response = await _supabaseClient
+          .from('items')
+          .select('*, owner:profiles!owner_id(id, full_name, university, avatar_url)')
+          .order('created_at', ascending: false);
+
+      final List<dynamic> data = response as List<dynamic>;
+      return data.map((json) => ToolModel.fromSupabase(json)).toList();
+    } catch (e) {
+      throw Exception('Failed to fetch tools: $e');
+    }
+  }
+
+  Future<String> fetchUserFaculty() async {
+    try {
+      final userId = _supabaseClient.auth.currentUser?.id;
+      if (userId == null) return "Engineering";
+
+      final response = await _supabaseClient
+          .from('profiles')
+          .select('faculty')
+          .eq('id', userId)
+          .single();
+
+      return response['faculty']?.toString() ?? "Engineering";
+    } catch (e) {
+      return "Engineering";
+    }
   }
 }

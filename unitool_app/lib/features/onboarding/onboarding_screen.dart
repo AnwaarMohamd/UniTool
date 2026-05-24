@@ -212,7 +212,7 @@ final List<OnboardingModel> onboardingPages = [
   OnboardingModel(
     title: "Your Tools Have Value",
     description:
-        "Turn unused engineering tools into income and help other students build smarter.",
+        "Turn unused university tools into income and help other students.",
     lottie: "assets/lotties/uniTools.json",
   ),
 

@@ -9,17 +9,21 @@ import 'package:unitool_app/core/theme/app_text_styles.dart';
 import 'package:unitool_app/features/signup/data/universities_data.dart';
 import 'package:unitool_app/features/signup/logic/signup_cubit.dart';
 
-class UniversityStep extends StatelessWidget {
+class UniversityStep extends StatefulWidget {
   const UniversityStep({super.key});
+
+  @override
+  State<UniversityStep> createState() => _UniversityStepState();
+}
+
+class _UniversityStepState extends State<UniversityStep> {
+  final GlobalKey<FormState> universityFormKey = GlobalKey<FormState>();
+  final ImagePicker picker = ImagePicker();
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<SignupCubit>();
     final state = context.watch<SignupCubit>().state;
-
-    final picker = ImagePicker();
-
-    final universityFormKey = GlobalKey<FormState>();
 
     final faculties = egyptUniversities[state.university] ?? [];
 
@@ -61,7 +65,17 @@ class UniversityStep extends StatelessWidget {
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
-                initialValue: state.university,
+                isExpanded: true,
+                initialValue:
+                    (state.university == null || state.university!.isEmpty)
+                    ? null
+                    : state.university,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please select your university';
+                  }
+                  return null;
+                },
 
                 decoration: InputDecoration(
                   hintText: "Select your university",
@@ -100,7 +114,13 @@ class UniversityStep extends StatelessWidget {
                     .map(
                       (e) => DropdownMenuItem(
                         value: e,
-                        child: Text(e, style: AppTextStyles.bodyLarge),
+                        child: Text(
+                          e,
+                          style: AppTextStyles.bodyLarge,
+                          overflow: TextOverflow
+                              .ellipsis, // تعديل: لقص النص الطويل للجامعة
+                          maxLines: 1,
+                        ),
                       ),
                     )
                     .toList(),
@@ -125,7 +145,17 @@ class UniversityStep extends StatelessWidget {
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
-                initialValue: state.faculty,
+                isExpanded: true,
+                value: (state.faculty == null || state.faculty!.isEmpty)
+                    ? null
+                    : state
+                          .faculty, // ملحوظة: الـ Dropdown بيستخدم 'value' لتحديد القيمة الابتدائية
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please select your faculty';
+                  }
+                  return null;
+                },
 
                 decoration: InputDecoration(
                   hintText: "Select your faculty",
@@ -161,14 +191,23 @@ class UniversityStep extends StatelessWidget {
                   color: AppColors.primary,
                 ),
 
-                items: faculties
-                    .map(
-                      (e) => DropdownMenuItem(
-                        value: e,
-                        child: Text(e, style: AppTextStyles.bodyLarge),
-                      ),
-                    )
-                    .toList(),
+                items: faculties.isEmpty
+                    ? []
+                    : faculties
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e,
+                              child: Text(
+                                e,
+                                style: AppTextStyles.bodyLarge,
+                                overflow: TextOverflow
+                                    .ellipsis, // تعديل: لقص اسم الكلية بـ (...) لو طويل
+                                maxLines:
+                                    1, // تعديل: لضمان بقاء النص على سطر واحد
+                              ),
+                            ),
+                          )
+                          .toList(),
 
                 onChanged: (v) {
                   if (v != null) {

@@ -7,12 +7,14 @@ class ProfileOptionTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+  final Color? iconColor;
 
   const ProfileOptionTile({
     super.key,
     required this.icon,
     required this.title,
     required this.onTap,
+    this.iconColor,
   });
 
   @override
@@ -24,19 +26,28 @@ class ProfileOptionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 6,
+            color: Colors.black.withOpacity(0.015),
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: (iconColor ?? AppColors.primary).withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: iconColor ?? AppColors.primary, size: 22),
+        ),
         title: Text(
           title,
           style: const TextStyle(
-            fontWeight: FontWeight.w500,
-            color: AppColors.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            color: Colors.black87,
           ),
         ),
         trailing: const Icon(

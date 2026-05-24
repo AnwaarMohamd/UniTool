@@ -4,12 +4,18 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key});
+  // 1. أضفنا الـ Callback هنا عشان نبعت النص للـ Cubit
+  final ValueChanged<String>? onSearchChanged;
+
+  const HomeHeader({
+    super.key, 
+    this.onSearchChanged, // تمرير اختياري عشان لو استخدمتيه في مكان تاني من غير سيرش ما يضربش
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(top: 60, left: 24, right: 24, bottom: 30),
+      padding: const EdgeInsets.only(top: 30, left: 24, right: 24, bottom: 30),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -93,6 +99,8 @@ class HomeHeader extends StatelessWidget {
         ],
       ),
       child: TextField(
+        // 2. ربطنا الـ onChanged بالـ Callback الخارجي
+        onChanged: onSearchChanged,
         decoration: InputDecoration(
           hintText: "Search for tools, books...",
           hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),

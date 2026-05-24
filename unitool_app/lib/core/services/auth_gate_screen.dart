@@ -14,7 +14,10 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
   @override
   void initState() {
     super.initState();
-    _checkUser();
+    // Ensure navigation happens after the first frame is rendered
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkUser();
+    });
   }
 
   Future<void> _checkUser() async {
@@ -44,15 +47,15 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
       final isProfileComplete = profile != null &&
           profile['university'] != null &&
           profile['faculty'] != null &&
-          profile['student_id_path'] != null;
+          (profile['student_id_path'] != null || profile['is_verified'] == true);
 
-      /// 2. الحساب كامل وموثق -> الذهاب للـ Main Shell (وليس الـ HomeScreen المنفصلة)
+      /// 2. الحساب كامل -> الذهاب للـ Main Shell
       if (isProfileComplete) {
         debugPrint("GO MAIN SHELL");
-        _navigateTo('/mainShell'); // استخدام اسم الـ Route للـ Navigation Shell الجديد
+        _navigateTo('/mainShell');
       } else {
-        /// 3. الحساب غير مكتمل البيانات -> إعادته لشاشة الـ Signup لتكملة البيانات
-        debugPrint("GO SIGNUP");
+        /// 3. الحساب غير مكتمل البيانات -> إعادته لتكملة البيانات
+        debugPrint("GO COMPLETE PROFILE");
         _navigateTo('/register');
       }
 

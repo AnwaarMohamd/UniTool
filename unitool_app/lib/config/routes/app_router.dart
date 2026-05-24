@@ -2,10 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/config/routes/main_navigation_shell.dart';
 import 'package:unitool_app/core/services/auth_gate_screen.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
+import 'package:unitool_app/features/product_datails/ui/product_details_screen.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
-import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart'; // مسار شاشة عرض كل الأدوات
+import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart';
+
 import '../../features/login/ui/login_screen.dart';
 import '../../features/auth/presentation/screens/terms_screen.dart';
 import '../../features/auth/presentation/screens/privacy_screen.dart';
@@ -23,18 +26,32 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const TermsScreen());
       case '/privacy':
         return MaterialPageRoute(builder: (_) => const PrivacyScreen());
-      
-      // الـ /home والـ /mainShell يقودان الآن إلى الـ Navigation Shell الأساسي للتطبيق
+
       case '/home':
       case '/mainShell':
         return MaterialPageRoute(builder: (_) => const MainNavigationShell());
-        
-      // إذا أردت فتح شاشة "Browse All" بشكل منفصل عبر الـ Navigator فوق الـ Nav bar بالكامل
+
+      // ====================== تعديل مهم هنا ======================
       case '/browseAll':
-        return MaterialPageRoute(builder: (_) => const BrowseAllToolsScreen());
-        
+        final tools = settings.arguments as List<ToolModel>? ?? [];
+        return MaterialPageRoute(
+          builder: (_) => BrowseAllToolsScreen(tools: tools),
+        );
+
+      case '/productDetails':
+        final tool = settings.arguments as ToolModel?;
+        if (tool == null) {
+          return MaterialPageRoute(
+            builder: (_) =>
+                const Scaffold(body: Center(child: Text("Tool not found"))),
+          );
+        }
+        return MaterialPageRoute(
+          builder: (_) => ProductDetailsScreen(tool: tool),
+        );
       case '/authGate':
         return MaterialPageRoute(builder: (_) => const AuthGateScreen());
+
       default:
         return MaterialPageRoute(builder: (_) => const SplashScreen());
     }

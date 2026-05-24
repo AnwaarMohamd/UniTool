@@ -1,21 +1,18 @@
-// lib/features/home/ui/home_screen.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/core/theme/app_text_styles.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_state.dart';
 import 'package:unitool_app/features/home/presentation/widgets/category_selector.dart';
 import 'package:unitool_app/features/home/presentation/widgets/recommended_banner.dart';
-import 'package:unitool_app/features/home/presentation/widgets/popular_tools_section.dart';
+import 'package:unitool_app/features/home/presentation/widgets/recently_added_section.dart';
 import 'package:unitool_app/features/home/presentation/widgets/near_you_section.dart';
 import 'package:unitool_app/features/home/presentation/widgets/campus_location_card.dart';
+import 'package:unitool_app/features/home/presentation/widgets/home_shimmer_loading.dart';
 import 'package:unitool_app/features/tools/presentation/widgets/home_header.dart';
 
 class HomeScreen extends StatelessWidget {
-  // إضافة الـ Callback لحل مشكلة إيرور الـ Navigation Shell
   final VoidCallback onViewAllPressed;
 
   const HomeScreen({super.key, required this.onViewAllPressed});
@@ -29,16 +26,38 @@ class HomeScreen extends StatelessWidget {
         body: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) {
             if (state is HomeLoading) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              );
+              return const HomeShimmerLoading();
             }
 
             if (state is HomeError) {
               return Center(
-                child: Text(
-                  "Error: ${state.message}",
-                  style: const TextStyle(color: Colors.red),
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        "Error: ${state.message}",
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () =>
+                            context.read<HomeCubit>().loadHomeContent(),
+                        child: const Text("Retry"),
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
@@ -46,64 +65,57 @@ class HomeScreen extends StatelessWidget {
             if (state is HomeLoaded) {
               return ScrollConfiguration(
                 behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    const HomeHeader(),
+                child: SafeArea(
+                  child: RefreshIndicator(
+                    onRefresh: () =>
+                        context.read<HomeCubit>().loadHomeContent(),
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        HomeHeader(
+                          onSearchChanged: (value) {
+                            context.read<HomeCubit>().updateFilters(
+                              searchTxt: value,
+                            );
+                          },
+                        ),
 
-                    // 1. عنوان قسم الفئات مع ربطه بـ Callback لتغيير التاب لصفحة البحث
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 20,
-                        left: 24,
-                        right: 24,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text("Categories", style: AppTextStyles.heading2),
-                          TextButton(
-                            onPressed: onViewAllPressed,
-                            child: const Text(
-                              "See all",
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        const SizedBox(height: 16),
+
+                        CategorySelector(
+                          selectedCategory: state.selectedCategory,
+                          onCategorySelected: (category) {
+                            context.read<HomeCubit>().updateFilters(
+                              category: category,
+                            );
+                          },
+                        ),
+
+                        RecommendedBanner(faculty: state.userFaculty),
+
+                        RecentlyAddedSection(
+                          tools: state.filteredTools,
+                          favoriteIds: state.favoriteToolIds,
+                          onFavToggle: (id) {
+                            context.read<HomeCubit>().toggleFavorite(id);
+                          },
+                          onViewAllPressed: onViewAllPressed,
+                        ),
+
+                        NearYouSection(
+                          tools: state.filteredTools,
+                          favoriteIds: state.favoriteToolIds,
+                          onFavToggle: (id) {
+                            context.read<HomeCubit>().toggleFavorite(id);
+                          },
+                        ),
+
+                        const CampusLocationCard(),
+
+                        const SizedBox(height: 120),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-
-                    // 2. قائمة الفئات الأفقية المنفصلة
-                    CategorySelector(
-                      selectedCategory: state.selectedCategory,
-                      onCategorySelected: (category) {
-                        context.read<HomeCubit>().filterByCategory(category);
-                      },
-                    ),
-
-                    // 3. بانر التوصيات الذكية
-                    const RecommendedBanner(),
-
-                    // 4. قسم الأدوات الشائعة (يمرر له الأدوات المصفاة والـ Callback)
-                    PopularToolsSection(
-                      tools: state.filteredTools,
-                      onViewAllPressed: onViewAllPressed,
-                    ),
-
-                    // 5. قسم الأدوات القريبة منك
-                    NearYouSection(tools: state.filteredTools),
-
-                    // 6. بطاقة الحرم الجامعي والموقع بالأسفل
-                    const CampusLocationCard(),
-
-                    const SizedBox(
-                      height: 80,
-                    ), // مسافة أمان لعدم التداخل مع الـ Bottom NavBar
-                  ],
+                  ),
                 ),
               );
             }

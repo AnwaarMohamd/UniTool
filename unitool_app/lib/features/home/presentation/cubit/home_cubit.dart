@@ -1,47 +1,107 @@
-// lib/features/home/presentation/cubit/home_cubit.dart
-
 import 'package:bloc/bloc.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
-import 'package:unitool_app/features/tools/data/models/tool_model.dart';
 import 'home_state.dart';
 
 class HomeCubit extends Cubit<HomeState> {
   final HomeRepository _repository;
   List<ToolModel> _cachedTools = [];
+  String _userFaculty = "Engineering";
 
   HomeCubit(this._repository) : super(HomeInitial());
 
-  /// جلب البيانات لأول مرة
+  /// جلب البيانات الحقيقية من الـ Supabase عبر الـ Repository
   Future<void> loadHomeContent() async {
+    // التأكد أولاً إن الـ Cubit لم يُغلق
+    if (isClosed) return;
     emit(HomeLoading());
+    
     try {
-      _cachedTools = await _repository.fetchHomeTools();
+      // جلب كلية اليوزر الحالي
+      final faculty = await _repository.fetchUserFaculty();
+      if (isClosed) return; // حماية بعد الـ await الأول
+      _userFaculty = faculty;
+
+      // جلب الأدوات من السيرفر
+      final tools = await _repository.fetchHomeTools();
+      if (isClosed) return; // حماية بعد الـ await الثاني
+      _cachedTools = tools;
+
       emit(
         HomeLoaded(
           allTools: _cachedTools,
           filteredTools: _cachedTools,
           selectedCategory: "All",
+          favoriteToolIds: const [],
+          userFaculty: _userFaculty,
+          searchQuery: "",
         ),
       );
     } catch (e) {
+      // حماية قبل الـ emit بتاع الخطأ
+      if (isClosed) return;
       emit(HomeError(e.toString()));
     }
   }
 
-  /// تصفية الأدوات حسب الفئة المحددة
-  void filterByCategory(String category) {
+  /// الفلترة بناءً على الـ Category والـ Search
+  void updateFilters({String? category, String? searchTxt}) {
     if (state is HomeLoaded) {
-      final List<ToolModel> filtered = category == "All"
-          ? _cachedTools
-          : _cachedTools.where((tool) => tool.category == category).toList();
+      final currentState = state as HomeLoaded;
+
+      final targetCategory = category ?? currentState.selectedCategory;
+      final targetSearch = searchTxt ?? currentState.searchQuery;
+
+      List<ToolModel> filtered = _cachedTools;
+
+      // 1. تطبيق فلتر الفئة
+      if (targetCategory != "All") {
+        filtered = filtered
+            .where(
+              (tool) =>
+                  tool.category.toLowerCase() == targetCategory.toLowerCase(),
+            )
+            .toList();
+      }
+
+      // 2. تطبيق فلتر البحث (شغال الآن)
+      if (targetSearch.isNotEmpty) {
+        filtered = filtered
+            .where(
+              (tool) =>
+                  tool.title.toLowerCase().contains(
+                    targetSearch.toLowerCase(),
+                  ) ||
+                  tool.description.toLowerCase().contains(
+                    targetSearch.toLowerCase(),
+                  ),
+            )
+            .toList();
+      }
 
       emit(
-        HomeLoaded(
-          allTools: _cachedTools,
+        currentState.copyWith(
           filteredTools: filtered,
-          selectedCategory: category,
+          selectedCategory: targetCategory,
+          searchQuery: targetSearch,
         ),
       );
+    }
+  }
+
+  /// تفعيل أو إلغاء المفضلة local ومستقبلاً تتربط بالـ Database
+  void toggleFavorite(String toolId) {
+    if (state is HomeLoaded) {
+      final currentState = state as HomeLoaded;
+      List<String> updatedFavorites = List.from(currentState.favoriteToolIds);
+
+      if (updatedFavorites.contains(toolId)) {
+        updatedFavorites.remove(toolId);
+      } else {
+        updatedFavorites.add(toolId);
+      }
+
+      emit(currentState.copyWith(favoriteToolIds: updatedFavorites));
     }
   }
 }
