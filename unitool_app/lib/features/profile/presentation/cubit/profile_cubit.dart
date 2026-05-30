@@ -1,3 +1,4 @@
+// lib/features/profile/presentation/cubit/profile_cubit.dart
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
@@ -10,12 +11,15 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   ProfileCubit(this._repository) : super(ProfileInitial());
 
+  /// تحميل بيانات المستخدم
   Future<void> loadUserProfile() async {
     if (isClosed) return;
+
     emit(ProfileLoading());
+
     try {
       final profileModel = await _repository.fetchUserProfile();
-      if (isClosed) return; // حماية بعد جلب البيانات
+      if (isClosed) return;
 
       final authUser = Supabase.instance.client.auth.currentUser;
       final avatarUrl = authUser?.userMetadata?['avatar_url'];
@@ -27,44 +31,48 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  /// تحديث صورة البروفايل
   Future<void> updateProfileAvatar(File file) async {
     final currentState = state;
-    if (currentState is ProfileLoaded) {
-      try {
-        if (isClosed) return;
-        emit(ProfileActionLoading()); // تفعيل مؤشر الانتظار الفخم
+    if (currentState is! ProfileLoaded) return;
 
-        final newUrl = await _repository.uploadAvatar(file);
-        if (isClosed) return; // حماية بعد رفع الصورة
+    if (isClosed) return;
+    emit(ProfileActionLoading());
 
-        emit(const ProfileActionSuccess("Profile image updated successfully!"));
-        emit(ProfileLoaded(profile: currentState.profile, avatarUrl: newUrl));
-      } catch (e) {
-        if (isClosed) return;
-        emit(ProfileError(e.toString()));
-      }
+    try {
+      final newUrl = await _repository.uploadAvatar(file);
+      if (isClosed) return;
+
+      emit(const ProfileActionSuccess("Profile image updated successfully!"));
+
+      // تحديث الحالة بالصورة الجديدة
+      emit(ProfileLoaded(profile: currentState.profile, avatarUrl: newUrl));
+    } catch (e) {
+      if (isClosed) return;
+      emit(ProfileError(e.toString()));
     }
   }
 
+  /// تحديث بيانات الملف الشخصي
   Future<void> updateProfileDetails({
     required String name,
     required String university,
     required String faculty,
   }) async {
-    try {
-      if (isClosed) return;
-      emit(ProfileActionLoading());
+    if (isClosed) return;
+    emit(ProfileActionLoading());
 
+    try {
       await _repository.updateUserProfile(
         name: name,
         university: university,
         faculty: faculty,
       );
-      if (isClosed) return; // حماية بعد التحديث في السيرفر
+      if (isClosed) return;
 
       emit(const ProfileActionSuccess("Profile details updated successfully!"));
 
-      // استدعاء دالة جلب البيانات مجدداً
+      // إعادة تحميل البيانات لضمان التحديث
       await loadUserProfile();
     } catch (e) {
       if (isClosed) return;
@@ -72,13 +80,14 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  /// تغيير كلمة المرور
   Future<void> changePassword(String newPassword) async {
-    try {
-      if (isClosed) return;
-      emit(ProfileActionLoading());
+    if (isClosed) return;
+    emit(ProfileActionLoading());
 
+    try {
       await _repository.updatePassword(newPassword);
-      if (isClosed) return; // حماية بعد تغيير الباسورد
+      if (isClosed) return;
 
       emit(const ProfileActionSuccess("Password changed successfully!"));
     } catch (e) {
@@ -87,14 +96,13 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  /// حذف الحساب
   Future<void> deleteUserAccount() async {
-    try {
-      if (isClosed) return;
-      emit(ProfileActionLoading());
+    if (isClosed) return;
+    emit(ProfileActionLoading());
 
+    try {
       await _repository.deleteUserAccount();
-      // ملحوظة: غالباً الـ UI هينتقل لصفحة الـ Login هنا والـ Cubit هيقفل
-      // لذلك الحماية هنا إجبارية تماماً منعاً لأي كراش أثناء خروج الصفحة
       if (isClosed) return;
 
       emit(const ProfileActionSuccess("Account deleted successfully!"));
@@ -104,9 +112,13 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  /// تسجيل الخروج
   Future<void> logout() async {
     try {
       await _repository.signOut();
-    } catch (_) {}
+    } catch (e) {
+      // لا نعرض خطأ عند تسجيل الخروج حتى لو فشل
+      print("Logout error: $e");
+    }
   }
 }
