@@ -1,82 +1,120 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 
 class CategorySelector extends StatelessWidget {
   final String selectedCategory;
+  final List<String> categories;
   final Function(String) onCategorySelected;
 
-  CategorySelector({
+  const CategorySelector({
     super.key,
     required this.selectedCategory,
+    required this.categories,
     required this.onCategorySelected,
   });
 
-  // إضافة فئات جديدة ومنوعة للطلاب
-  final List<Map<String, dynamic>> _categories = [
-    {"name": "All", "icon": Icons.grid_view_rounded},
-    {"name": "Electronics", "icon": Icons.memory_outlined},
-    {"name": "Medical", "icon": Icons.health_and_safety_outlined},
-    {"name": "Lab", "icon": Icons.science_outlined},
-    {"name": "Drawing", "icon": Icons.architecture_outlined},
-    {"name": "Photography", "icon": Icons.camera_alt_outlined},
-    {"name": "Books", "icon": Icons.menu_book_outlined},
-  ];
+  IconData _iconForCategory(String category) {
+    final catLower = category.toLowerCase().trim();
+
+    if (catLower == 'all') {
+      return Remix.apps_2_line;
+    } else if (catLower.contains('electronic')) {
+      return Remix.cpu_line;
+    } else if (catLower.contains('tool')) {
+      return Remix.tools_line;
+    } else if (catLower.contains('book')) {
+      return Remix.book_2_line;
+    } else if (catLower.contains('lab') || catLower.contains('laboratory')) {
+      return Remix.flask_line;
+    } else if (catLower.contains('sport')) {
+      return Remix.basketball_line;
+    } else if (catLower.contains('art')) {
+      return Remix.palette_line; // هيلقط "art supplies" علطول
+    } else if (catLower.contains('medic')) {
+      return Remix.heart_pulse_line;
+    } else if (catLower.contains('engineer')) {
+      return Remix.hammer_line;
+    } else if (catLower.contains('camera') || catLower.contains('photograph')) {
+      return Remix.camera_line;
+    } else {
+      return Remix.apps_2_line; // الأيقونة الافتراضية
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 100,
+      height: 102,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: _categories.length,
+        itemCount: categories.length,
         itemBuilder: (context, index) {
-          final cat = _categories[index];
-          bool isTarget = selectedCategory == cat["name"];
+          final category = categories[index];
+          final isSelected = selectedCategory == category;
+
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Column(
-              children: [
-                GestureDetector(
-                  onTap: () => onCategorySelected(cat["name"]),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeInOut,
-                    height: 62,
-                    width: 62,
-                    decoration: BoxDecoration(
-                      color: isTarget
-                          ? AppColors.primary
-                          : const Color(0xFFE3F4F4),
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: isTarget
-                          ? [
-                              BoxShadow(
-                                color: AppColors.primary.withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: GestureDetector(
+              onTap: () => onCategorySelected(category),
+              child: SizedBox(
+                width: 72,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected
+                            ? AppColors.primary
+                            : const Color(0xFFE3F4F4),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.primary
+                              : Colors.white.withValues(alpha: 0.9),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: isSelected
+                                ? AppColors.primary.withValues(alpha: 0.25)
+                                : Colors.black.withValues(alpha: 0.04),
+                            blurRadius: isSelected ? 12 : 8,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        _iconForCategory(category),
+                        color: isSelected ? Colors.white : AppColors.primary,
+                        size: 24,
+                      ),
                     ),
-                    child: Icon(
-                      cat["icon"],
-                      color: isTarget ? Colors.white : AppColors.primary,
-                      size: 26,
+                    const SizedBox(height: 8),
+                    Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? AppColors.primary
+                            : Colors.grey.shade700,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  cat["name"],
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isTarget ? FontWeight.w600 : FontWeight.w500,
-                    color: isTarget ? AppColors.primary : Colors.grey.shade600,
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         },
