@@ -146,7 +146,7 @@ class _UniversityStepState extends State<UniversityStep> {
 
               DropdownButtonFormField<String>(
                 isExpanded: true,
-                value: (state.faculty == null || state.faculty!.isEmpty)
+                initialValue: (state.faculty == null || state.faculty!.isEmpty)
                     ? null
                     : state
                           .faculty, // ملحوظة: الـ Dropdown بيستخدم 'value' لتحديد القيمة الابتدائية
