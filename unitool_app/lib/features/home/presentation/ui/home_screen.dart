@@ -1,27 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/features/home/data/repos/home_repository.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_state.dart';
 import 'package:unitool_app/features/home/presentation/widgets/category_selector.dart';
 import 'package:unitool_app/features/home/presentation/widgets/recommended_banner.dart';
 import 'package:unitool_app/features/home/presentation/widgets/recently_added_section.dart';
-import 'package:unitool_app/features/home/presentation/widgets/near_you_section.dart';
 import 'package:unitool_app/features/home/presentation/widgets/campus_location_card.dart';
 import 'package:unitool_app/features/home/presentation/widgets/home_shimmer_loading.dart';
 import 'package:unitool_app/features/tools/presentation/widgets/home_header.dart';
 
 class HomeScreen extends StatelessWidget {
-  final VoidCallback onViewAllPressed;
+  final ValueChanged<List<ToolModel>> onViewAllPressed;
 
   const HomeScreen({super.key, required this.onViewAllPressed});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => HomeCubit(HomeRepository())..loadHomeContent(),
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: AppColors.background,
         body: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) {
@@ -84,9 +81,10 @@ class HomeScreen extends StatelessWidget {
 
                         CategorySelector(
                           selectedCategory: state.selectedCategory,
-                          onCategorySelected: (category) {
+                          categories: state.categories,
+                          onCategorySelected: (cat) {
                             context.read<HomeCubit>().updateFilters(
-                              category: category,
+                              category: cat,
                             );
                           },
                         ),
@@ -99,17 +97,17 @@ class HomeScreen extends StatelessWidget {
                           onFavToggle: (id) {
                             context.read<HomeCubit>().toggleFavorite(id);
                           },
-                          onViewAllPressed: onViewAllPressed,
+                          onViewAllPressed: () =>
+                              onViewAllPressed(state.filteredTools),
                         ),
 
-                        NearYouSection(
-                          tools: state.filteredTools,
-                          favoriteIds: state.favoriteToolIds,
-                          onFavToggle: (id) {
-                            context.read<HomeCubit>().toggleFavorite(id);
-                          },
-                        ),
-
+                        // NearYouSection(
+                        //   tools: state.filteredTools,
+                        //   favoriteIds: state.favoriteToolIds,
+                        //   onFavToggle: (id) {
+                        //     context.read<HomeCubit>().toggleFavorite(id);
+                        //   },
+                        // ),
                         const CampusLocationCard(),
 
                         const SizedBox(height: 120),
@@ -122,7 +120,6 @@ class HomeScreen extends StatelessWidget {
             return const SizedBox();
           },
         ),
-      ),
-    );
+      );
+    }
   }
-}
