@@ -1,0 +1,42 @@
+import 'package:flutter/material.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
+
+class ImageHeaderWidget extends StatelessWidget {
+  final ToolModel tool;
+  final String? heroTag;
+
+  const ImageHeaderWidget({super.key, required this.tool, this.heroTag});
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverAppBar(
+      expandedHeight: 360,
+      pinned: true,
+      automaticallyImplyLeading: false,
+      backgroundColor: Colors.white,
+      elevation: 0,
+      flexibleSpace: FlexibleSpaceBar(
+        background: ClipRRect(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(32),
+          ),
+          child: Hero(
+            tag: heroTag ?? 'tool-img-${tool.id}',
+            child: Image.network(
+              tool.imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: Colors.grey.shade200,
+                child: const Icon(
+                  Icons.image_not_supported_outlined,
+                  color: Colors.grey,
+                  size: 40,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
