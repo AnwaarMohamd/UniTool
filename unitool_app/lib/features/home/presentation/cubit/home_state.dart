@@ -14,7 +14,7 @@ class HomeLoaded extends HomeState {
   final String searchQuery;
   final List<String> favoriteToolIds; // لحفظ الـ IDs للأدوات المفضلة
   final String userFaculty; // الكلية الخاصة باليوزر الحالي
-
+final List<String> categories;
   const HomeLoaded({
     required this.allTools,
     required this.filteredTools,
@@ -22,6 +22,7 @@ class HomeLoaded extends HomeState {
     this.searchQuery = '',
     required this.favoriteToolIds,
     required this.userFaculty,
+    required this.categories,
   });
 
   HomeLoaded copyWith({
@@ -31,6 +32,7 @@ class HomeLoaded extends HomeState {
     String? searchQuery,
     List<String>? favoriteToolIds,
     String? userFaculty,
+    List<String>? categories,
   }) {
     return HomeLoaded(
       allTools: allTools ?? this.allTools,
@@ -39,6 +41,7 @@ class HomeLoaded extends HomeState {
       searchQuery: searchQuery ?? this.searchQuery,
       favoriteToolIds: favoriteToolIds ?? this.favoriteToolIds,
       userFaculty: userFaculty ?? this.userFaculty,
+      categories: categories ?? this.categories,
     );
   }
 }

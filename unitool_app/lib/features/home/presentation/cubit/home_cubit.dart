@@ -9,13 +9,19 @@ class HomeCubit extends Cubit<HomeState> {
   String _userFaculty = "Engineering";
 
   HomeCubit(this._repository) : super(HomeInitial());
+  List<String> getCategories() {
+    final categories = _cachedTools.map((e) => e.category).toSet().toList();
+
+    categories.sort();
+    return ["All", ...categories];
+  }
 
   /// جلب البيانات الحقيقية من الـ Supabase عبر الـ Repository
   Future<void> loadHomeContent() async {
     // التأكد أولاً إن الـ Cubit لم يُغلق
     if (isClosed) return;
     emit(HomeLoading());
-    
+
     try {
       // جلب كلية اليوزر الحالي
       final faculty = await _repository.fetchUserFaculty();
@@ -35,6 +41,7 @@ class HomeCubit extends Cubit<HomeState> {
           favoriteToolIds: const [],
           userFaculty: _userFaculty,
           searchQuery: "",
+          categories: getCategories(),
         ),
       );
     } catch (e) {
