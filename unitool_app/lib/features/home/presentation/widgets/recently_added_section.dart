@@ -24,31 +24,63 @@ class RecentlyAddedSection extends StatelessWidget {
     if (displayedTools.isEmpty) {
       return const SizedBox(
         height: 100,
-        child: Center(child: Text("No tools recently added in this category")),
+        child: Center(
+          child: Text(
+            "No tools recently added in this category",
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
       );
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Header
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text("Recently Added", style: AppTextStyles.heading2),
-              TextButton(
-                onPressed: onViewAllPressed,
-                child: const Text(
-                  "See all",
-                  style: TextStyle(
-                    color: Colors.cyan,
-                    fontWeight: FontWeight.w600,
+
+              // 🔥 improved See All button
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  onViewAllPressed();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: const [
+                      Text(
+                        "See all",
+                        style: TextStyle(
+                          color: Colors.cyan,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        size: 12,
+                        color: Colors.cyan,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
         ),
+
+        const SizedBox(height: 4),
+
+        // Grid
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: GridView.builder(
@@ -56,14 +88,14 @@ class RecentlyAddedSection extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              childAspectRatio:
-                  0.70, // تم تكبير الـ Ratio شوية عشان بيانات المالك تحت الصورة تاخد راحتها وميحصلش Overflow
+              childAspectRatio: 0.70,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
             ),
             itemCount: displayedTools.length,
             itemBuilder: (context, index) {
               final tool = displayedTools[index];
+
               return ToolCard(
                 tool: tool,
                 isFavorite: favoriteIds.contains(tool.id),
