@@ -125,7 +125,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 isExpanded: true,
-                value: _selectedUniversity,
+                initialValue: _selectedUniversity,
                 items: _universities
                     .map(
                       (uni) => DropdownMenuItem(
@@ -166,7 +166,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               DropdownButtonFormField<String>(
                 isExpanded:
                     true, // 1. دي بتجبر القائمة المنسدلة تحترم عرض الشاشة المتاح لها وماتخرجش بره
-                value: _selectedFaculty,
+                initialValue: _selectedFaculty,
                 items: _faculties
                     .map(
                       (fac) => DropdownMenuItem(
