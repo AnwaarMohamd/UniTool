@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:unitool_app/config/routes/main_navigation_shell.dart';
 import 'package:unitool_app/core/services/auth_gate_screen.dart';
+import 'package:unitool_app/features/add_item/presentation/ui/add_item_master_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
@@ -26,12 +27,13 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const TermsScreen());
       case '/privacy':
         return MaterialPageRoute(builder: (_) => const PrivacyScreen());
+      case'/addItem':
+        return MaterialPageRoute(builder: (_) => const AddItemMasterScreen());
 
       case '/home':
       case '/mainShell':
         return MaterialPageRoute(builder: (_) => const MainNavigationShell());
 
-      // ====================== تعديل مهم هنا ======================
       case '/browseAll':
         final tools = settings.arguments as List<ToolModel>? ?? [];
         return MaterialPageRoute(
@@ -39,7 +41,13 @@ class AppRouter {
         );
 
       case '/productDetails':
-        final tool = settings.arguments as ToolModel?;
+        final arguments = settings.arguments;
+        final ToolModel? tool = arguments is ToolModel
+            ? arguments
+            : arguments is Map
+            ? arguments['tool'] as ToolModel?
+            : null;
+
         if (tool == null) {
           return MaterialPageRoute(
             builder: (_) =>
@@ -49,6 +57,7 @@ class AppRouter {
         return MaterialPageRoute(
           builder: (_) => ProductDetailsScreen(tool: tool),
         );
+
       case '/authGate':
         return MaterialPageRoute(builder: (_) => const AuthGateScreen());
 

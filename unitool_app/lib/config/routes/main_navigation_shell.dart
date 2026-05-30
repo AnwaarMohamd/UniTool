@@ -1,8 +1,11 @@
 // lib/features/navigation/main_navigation_shell.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/chat/chat_list_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
+import 'package:unitool_app/features/home/data/repos/home_repository.dart';
+import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/ui/home_screen.dart';
 import 'package:unitool_app/features/profile/presentation/ui/profile_screen.dart';
 import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart';
@@ -17,23 +20,7 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
-  List<ToolModel> _allTools = []; // ← حفظ الأدوات هنا
-
-  late final List<Widget> _pages;
-
-  @override
-  void initState() {
-    super.initState();
-    _pages = [
-      HomeScreen(
-        onViewAllPressed: () => _onTabTapped(1),
-      ),
-      BrowseAllToolsScreen(tools: _allTools), // ← تمرير القائمة
-      const Center(child: Text("Add Tool Screen Placeholder")),
-      const ChatListScreen(),
-      const ProfileScreen(),
-    ];
-  }
+  List<ToolModel> _allTools = [];
 
   void _onTabTapped(int index) {
     setState(() {
@@ -41,31 +28,47 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     });
   }
 
-  // دالة جديدة لتحديث قائمة الأدوات من HomeCubit
-  void updateTools(List<ToolModel> tools) {
+  void _openBrowseAll(List<ToolModel> tools) {
     setState(() {
       _allTools = tools;
-      // تحديث الصفحة الثانية (BrowseAll) بالبيانات الجديدة
-      _pages[1] = BrowseAllToolsScreen(tools: tools);
+      _currentIndex = 1;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _onTabTapped(2),
-        backgroundColor: AppColors.primary,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: const Icon(Icons.add, color: Colors.white, size: 32),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: CustomBottomNavBar(
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<HomeCubit>(
+          create: (context) => HomeCubit(HomeRepository())..loadHomeContent(),
+        ),
+      ],
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            HomeScreen(onViewAllPressed: _openBrowseAll),
+            BrowseAllToolsScreen(tools: _allTools),
+            const SizedBox.shrink(),
+            const ChatListScreen(),
+            const ProfileScreen(),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => Navigator.pushNamed(context, '/addItem'),// الاسم المعرف في الـ AppRouter,
+          backgroundColor: AppColors.primary,
+          elevation: 4,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Icon(Icons.add, color: Colors.white, size: 32),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: CustomBottomNavBar(
+          currentIndex: _currentIndex,
+          onTap: _onTabTapped,
+        ),
       ),
     );
   }
