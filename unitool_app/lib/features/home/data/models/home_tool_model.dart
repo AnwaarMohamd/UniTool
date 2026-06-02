@@ -1,21 +1,4 @@
-// lib/features/tools/data/models/tool_model.dart
 class ToolModel {
-  final String id;
-  final String title;
-  final String description;
-  final double price;
-  final String rentalPeriod;
-  final String condition;
-  final String imageUrl;
-  final String category;
-  final String location;
-  final bool available;
-
-  // بيانات صاحب الأداة
-  final String ownerName;
-  final String ownerUniversity;
-  final String ownerAvatar;
-
   ToolModel({
     required this.id,
     required this.title,
@@ -30,33 +13,57 @@ class ToolModel {
     required this.ownerName,
     required this.ownerUniversity,
     required this.ownerAvatar,
+    this.availabilityDate,
+    this.ownerFaculty = 'Unknown Faculty',
   });
 
+  final String id;
+  final String title;
+  final String description;
+  final double price;
+  final String rentalPeriod;
+  final String condition;
+  final String imageUrl;
+  final String category;
+  final String location;
+  final bool available;
+  final DateTime? availabilityDate;
+  final String ownerName;
+  final String ownerUniversity;
+  final String ownerAvatar;
+  final String ownerFaculty;
+
   factory ToolModel.fromSupabase(Map<String, dynamic> json) {
-    // معالجة الصور
     String fetchedImageUrl = 'https://placehold.co/600x400/png';
-    if (json['image_paths'] != null && (json['image_paths'] as List).isNotEmpty) {
-      fetchedImageUrl = (json['image_paths'] as List).first.toString();
+    final imagePaths = json['image_paths'];
+    if (imagePaths is List && imagePaths.isNotEmpty) {
+      fetchedImageUrl = imagePaths.first.toString();
     }
 
-    // 🔥 مهم: الـ Join باسم owner وليس profiles
     final ownerMap = json['owner'] as Map<String, dynamic>? ?? {};
+    final rawAvailabilityDate = json['availability_date']?.toString();
 
     return ToolModel(
       id: json['id']?.toString() ?? '',
-      title: json['title'] ?? 'No Title',
-      description: json['description'] ?? '',
+      title: json['title']?.toString() ?? 'No Title',
+      description: json['description']?.toString() ?? '',
       price: (json['price'] is num) ? (json['price'] as num).toDouble() : 0.0,
-      rentalPeriod: json['rental_period'] ?? 'Day',
-      condition: json['condition'] ?? 'Good',
-      category: json['category'] ?? 'General',
-      location: json['location'] ?? '',
-      available: json['available'] ?? true,
+      rentalPeriod: json['rental_period']?.toString() ?? 'Per Day',
+      condition: json['condition']?.toString() ?? 'Good',
+      category: json['category']?.toString() ?? 'General',
+      location: json['location']?.toString() ?? '',
+      available: json['available'] == true,
+      availabilityDate: rawAvailabilityDate == null
+          ? null
+          : DateTime.tryParse(rawAvailabilityDate),
       imageUrl: fetchedImageUrl,
-
-      ownerName: ownerMap['full_name'] ?? 'Unknown Student',
-      ownerUniversity: ownerMap['university'] ?? 'Unknown University',
-      ownerAvatar: ownerMap['avatar_url'] ?? 'https://ui-avatars.com/api/?name=Owner',
+      ownerName: ownerMap['full_name']?.toString() ?? 'Unknown Student',
+      ownerUniversity:
+          ownerMap['university']?.toString() ?? 'Unknown University',
+      ownerAvatar:
+          ownerMap['avatar_url']?.toString() ??
+          'https://ui-avatars.com/api/?name=Owner',
+      ownerFaculty: ownerMap['faculty']?.toString() ?? 'Unknown Faculty',
     );
   }
 }

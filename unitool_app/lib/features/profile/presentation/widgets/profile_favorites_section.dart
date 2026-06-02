@@ -6,10 +6,7 @@ import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 class ProfileFavoritesSection extends StatelessWidget {
   final List<ToolModel> favoriteTools;
 
-  const ProfileFavoritesSection({
-    super.key,
-    required this.favoriteTools,
-  });
+  const ProfileFavoritesSection({super.key, required this.favoriteTools});
 
   @override
   Widget build(BuildContext context) {
@@ -55,10 +52,7 @@ class ProfileFavoritesSection extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 "Heart your favorite tools from home",
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -76,12 +70,18 @@ class ProfileFavoritesSection extends StatelessWidget {
         itemBuilder: (context, index) {
           final tool = favoriteTools[index];
           return Padding(
-            padding: EdgeInsets.only(right: index == favoriteTools.length - 1 ? 0 : 14),
+            padding: EdgeInsets.only(
+              right: index == favoriteTools.length - 1 ? 0 : 14,
+            ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: GestureDetector(
                 onTap: () {
-                  // Navigate to product details if needed
+                  Navigator.pushNamed(
+                    context,
+                    '/productDetails',
+                    arguments: {'tool': tool},
+                  );
                 },
                 child: Container(
                   width: 170,
@@ -167,7 +167,8 @@ class ProfileFavoritesSection extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     "${tool.price.toStringAsFixed(0)} EGP",

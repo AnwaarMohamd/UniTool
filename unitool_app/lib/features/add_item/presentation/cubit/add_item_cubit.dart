@@ -1,14 +1,19 @@
+import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/add_item_model.dart';
+import '../../data/repositories/add_item_exceptions.dart';
+import '../../domain/repositories/add_item_repository.dart';
 
 abstract class AddItemState {}
 
 class AddItemInitial extends AddItemState {}
 
+class AddItemFormUpdated extends AddItemState {}
+
 class AddItemPageChanged extends AddItemState {
-  final int currentPage;
   AddItemPageChanged(this.currentPage);
+
+  final int currentPage;
 }
 
 class AddItemLoading extends AddItemState {}
@@ -16,15 +21,32 @@ class AddItemLoading extends AddItemState {}
 class AddItemSuccess extends AddItemState {}
 
 class AddItemError extends AddItemState {
-  final String message;
   AddItemError(this.message);
+
+  final String message;
 }
 
 class AddItemCubit extends Cubit<AddItemState> {
-  AddItemCubit() : super(AddItemInitial());
+  AddItemCubit({required AddItemRepository repository})
+    : _repository = repository,
+      super(AddItemInitial());
 
+  final AddItemRepository _repository;
   final AddItemModel itemData = AddItemModel();
+
   int currentPage = 0;
+  bool isSubmitting = false;
+
+  void setImages(List<File> images) {
+    itemData.images = images.take(5).toList();
+    emit(AddItemFormUpdated());
+  }
+
+  void removeImageAt(int index) {
+    if (index < 0 || index >= itemData.images.length) return;
+    itemData.images = List<File>.from(itemData.images)..removeAt(index);
+    emit(AddItemFormUpdated());
+  }
 
   void updateStep1({
     required String title,
@@ -32,10 +54,11 @@ class AddItemCubit extends Cubit<AddItemState> {
     required String description,
     required String condition,
   }) {
-    itemData.title = title;
-    itemData.category = category;
-    itemData.description = description;
-    itemData.condition = condition;
+    itemData.title = title.trim();
+    itemData.category = category.trim();
+    itemData.description = description.trim();
+    itemData.condition = condition.trim();
+    emit(AddItemFormUpdated());
   }
 
   void updateStep2({
@@ -45,7 +68,8 @@ class AddItemCubit extends Cubit<AddItemState> {
   }) {
     itemData.price = price;
     itemData.deposit = deposit;
-    itemData.rentalPeriod = rentalPeriod;
+    itemData.rentalPeriod = rentalPeriod.trim();
+    emit(AddItemFormUpdated());
   }
 
   void updateStep3({
@@ -53,7 +77,8 @@ class AddItemCubit extends Cubit<AddItemState> {
     required String location,
   }) {
     itemData.availabilityDate = availabilityDate;
-    itemData.location = location;
+    itemData.location = location.trim();
+    emit(AddItemFormUpdated());
   }
 
   void changePage(int page) {
@@ -62,31 +87,24 @@ class AddItemCubit extends Cubit<AddItemState> {
   }
 
   Future<void> submitListing() async {
+    if (isSubmitting) return;
+
+    isSubmitting = true;
     emit(AddItemLoading());
 
     try {
-      final supabase = Supabase.instance.client;
-
-      final userId = supabase.auth.currentUser!.id;
-
-      final List<String> imageUrls = [];
-
-      for (final image in itemData.images) {
-        final path =
-            'items/$userId/${DateTime.now().millisecondsSinceEpoch}_${image.path.split('/').last}';
-
-        await supabase.storage.from('item-images').upload(path, image);
-
-        imageUrls.add(supabase.storage.from('item-images').getPublicUrl(path));
-      }
-
-      await supabase
-          .from('item-images')
-          .insert(itemData.toSupabaseJson(userId, imageUrls));
-
+      await _repository.createItem(itemData);
       emit(AddItemSuccess());
-    } catch (e) {
-      emit(AddItemError(e.toString()));
+    } on AddItemException catch (error) {
+      emit(AddItemError(error.message));
+    } catch (_) {
+      emit(
+        AddItemError(
+          'Something went wrong while listing your item. Please try again.',
+        ),
+      );
+    } finally {
+      isSubmitting = false;
     }
   }
 }

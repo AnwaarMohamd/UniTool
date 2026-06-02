@@ -1,14 +1,15 @@
-// lib/features/navigation/main_navigation_shell.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/chat/chat_list_screen.dart';
+import 'package:unitool_app/core/di/dependency_injection.dart';
+import 'package:unitool_app/features/discover/presentation/cubit/discover_cubit.dart';
+import 'package:unitool_app/features/discover/presentation/screens/discover_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/ui/home_screen.dart';
 import 'package:unitool_app/features/profile/presentation/ui/profile_screen.dart';
-import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart';
 import 'package:unitool_app/shared/widgets/bottom_nav_bar.dart';
 
 class MainNavigationShell extends StatefulWidget {
@@ -20,7 +21,6 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
-  List<ToolModel> _allTools = [];
 
   void _onTabTapped(int index) {
     setState(() {
@@ -28,9 +28,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     });
   }
 
-  void _openBrowseAll(List<ToolModel> tools) {
+  void _openBrowseAll(List<ToolModel> _) {
     setState(() {
-      _allTools = tools;
       _currentIndex = 1;
     });
   }
@@ -42,6 +41,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         BlocProvider<HomeCubit>(
           create: (context) => HomeCubit(HomeRepository())..loadHomeContent(),
         ),
+        BlocProvider<DiscoverCubit>(
+          create: (_) =>
+              DiscoverCubit(repository: DependencyInjection.discoverRepository)
+                ..loadInitial(),
+        ),
       ],
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -49,14 +53,17 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           index: _currentIndex,
           children: [
             HomeScreen(onViewAllPressed: _openBrowseAll),
-            BrowseAllToolsScreen(tools: _allTools),
+            const DiscoverScreen(),
             const SizedBox.shrink(),
             const ChatListScreen(),
             const ProfileScreen(),
           ],
         ),
         floatingActionButton: FloatingActionButton(
-          onPressed: () => Navigator.pushNamed(context, '/addItem'),// الاسم المعرف في الـ AppRouter,
+          onPressed: () => Navigator.pushNamed(
+            context,
+            '/addItem',
+          ), // الاسم المعرف في الـ AppRouter,
           backgroundColor: AppColors.primary,
           elevation: 4,
           shape: RoundedRectangleBorder(

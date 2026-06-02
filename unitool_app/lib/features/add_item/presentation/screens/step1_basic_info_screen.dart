@@ -1,0 +1,506 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../cubit/add_item_cubit.dart';
+
+class Step1BasicInfoScreen extends StatefulWidget {
+  const Step1BasicInfoScreen({super.key, required this.cubit});
+
+  final AddItemCubit cubit;
+
+  @override
+  State<Step1BasicInfoScreen> createState() => _Step1BasicInfoScreenState();
+}
+
+class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
+  static const List<String> _categoryOptions = [
+    'Calculators',
+    'Books & Textbooks',
+    'Electronics & Gadgets',
+    'Lab Equipment',
+    'Engineering Tools',
+    'Art Supplies',
+    'Photography Equipment',
+    'Sports Equipment',
+    'Musical Instruments',
+    'Power Tools',
+    'Mobile Accessories',
+    'Printers & Scanners',
+    'Gaming Consoles',
+    'Other',
+  ];
+
+  final _formKey = GlobalKey<FormState>();
+  final ImagePicker _picker = ImagePicker();
+  late final TextEditingController _titleController;
+  late final TextEditingController _descController;
+  late String selectedCategory;
+  late String selectedCondition;
+  String? _imageError;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.cubit.itemData.title);
+    _descController = TextEditingController(
+      text: widget.cubit.itemData.description,
+    );
+    selectedCategory = _categoryOptions.contains(widget.cubit.itemData.category)
+        ? widget.cubit.itemData.category
+        : _categoryOptions.first;
+    selectedCondition = widget.cubit.itemData.condition;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImages() async {
+    final currentImages = widget.cubit.itemData.images;
+    final remainingSlots = 5 - currentImages.length;
+    if (remainingSlots <= 0) {
+      setState(() => _imageError = 'You can upload up to 5 images.');
+      return;
+    }
+
+    final pickedImages = await _picker.pickMultiImage(imageQuality: 80);
+    if (pickedImages.isEmpty) return;
+
+    final selectedFiles = pickedImages
+        .take(remainingSlots)
+        .map((image) => File(image.path))
+        .toList();
+
+    widget.cubit.setImages([...currentImages, ...selectedFiles]);
+    setState(() {
+      _imageError = pickedImages.length > remainingSlots
+          ? 'Only $remainingSlots more image(s) were added.'
+          : null;
+    });
+  }
+
+  bool _validateImages() {
+    final imageCount = widget.cubit.itemData.images.length;
+    if (imageCount == 0) {
+      setState(() => _imageError = 'Add at least one image.');
+      return false;
+    }
+    if (imageCount > 5) {
+      setState(() => _imageError = 'You can upload up to 5 images.');
+      return false;
+    }
+    setState(() => _imageError = null);
+    return true;
+  }
+
+  void _saveStep() {
+    widget.cubit.updateStep1(
+      title: _titleController.text,
+      category: selectedCategory,
+      description: _descController.text,
+      condition: selectedCondition,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = context.watch<AddItemCubit>().state is AddItemLoading;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20.0),
+      child: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F6F6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.lightbulb_outline, color: Color(0xFF1DA5A6)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Use clear photos, describe the condition honestly, and set a competitive rental price.',
+                      style: TextStyle(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Item Photos *',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Color(0xFF135A5B),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _ImagePickerPanel(
+              images: widget.cubit.itemData.images,
+              onPickImages: isLoading ? null : _pickImages,
+              onRemoveImage: isLoading
+                  ? null
+                  : (index) {
+                      widget.cubit.removeImageAt(index);
+                      _validateImages();
+                    },
+            ),
+            if (_imageError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _imageError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Card(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              elevation: 0,
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Item Title *',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _titleController,
+                      enabled: !isLoading,
+                      textInputAction: TextInputAction.next,
+                      decoration: _inputDecoration(
+                        'e.g., Scientific Calculator TI-84 Plus',
+                      ),
+                      validator: (value) {
+                        final title = value?.trim() ?? '';
+                        if (title.isEmpty) return 'Title is required.';
+                        if (title.length < 3) {
+                          return 'Title must be at least 3 characters.';
+                        }
+                        if (title.length > 100) {
+                          return 'Title cannot exceed 100 characters.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Category *',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory,
+                      decoration: _inputDecoration(null),
+                      items: _categoryOptions
+                          .map(
+                            (category) => DropdownMenuItem(
+                              value: category,
+                              child: Text(category),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isLoading
+                          ? null
+                          : (value) {
+                              if (value == null) return;
+                              setState(() => selectedCategory = value);
+                            },
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Choose a category.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Description *',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _descController,
+                      enabled: !isLoading,
+                      maxLines: 4,
+                      decoration: _inputDecoration(
+                        'Describe your item, its features, and important details.',
+                      ),
+                      validator: (value) {
+                        final description = value?.trim() ?? '';
+                        if (description.isEmpty) {
+                          return 'Description is required.';
+                        }
+                        if (description.length < 20) {
+                          return 'Description must be at least 20 characters.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Condition *',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children:
+                          [
+                            'Brand New',
+                            'Like New',
+                            'Excellent',
+                            'Good',
+                            'Fair',
+                          ].map((condition) {
+                            final isSelected = selectedCondition == condition;
+                            return ChoiceChip(
+                              label: Text(condition),
+                              selected: isSelected,
+                              onSelected: isLoading
+                                  ? null
+                                  : (_) => setState(
+                                      () => selectedCondition = condition,
+                                    ),
+                              selectedColor: const Color(0xFF1DA5A6),
+                              labelStyle: TextStyle(
+                                fontSize: 11,
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.black87,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              backgroundColor: const Color(0xFFF4F8F8),
+                              side: BorderSide.none,
+                            );
+                          }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isLoading ? null : () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: Color(0xFF1DA5A6)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: Color(0xFF1DA5A6)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: isLoading
+                        ? null
+                        : () {
+                            final isFormValid =
+                                _formKey.currentState?.validate() ?? false;
+                            final areImagesValid = _validateImages();
+                            if (!isFormValid || !areImagesValid) return;
+
+                            _saveStep();
+                            widget.cubit.changePage(1);
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1DA5A6),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Next',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String? hintText) {
+    return InputDecoration(
+      hintText: hintText,
+      fillColor: const Color(0xFFF4F8F8),
+      filled: true,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+      errorMaxLines: 2,
+    );
+  }
+}
+
+class _ImagePickerPanel extends StatelessWidget {
+  const _ImagePickerPanel({
+    required this.images,
+    required this.onPickImages,
+    required this.onRemoveImage,
+  });
+
+  final List<File> images;
+  final VoidCallback? onPickImages;
+  final ValueChanged<int>? onRemoveImage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: const Color(0xFF1DA5A6).withValues(alpha: 0.3),
+        ),
+        borderRadius: BorderRadius.circular(16),
+        color: Colors.white,
+      ),
+      child: Column(
+        children: [
+          if (images.isEmpty)
+            InkWell(
+              onTap: onPickImages,
+              borderRadius: BorderRadius.circular(12),
+              child: const SizedBox(
+                height: 110,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.file_upload_outlined,
+                      color: Color(0xFF1DA5A6),
+                      size: 32,
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Select photos',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    Text(
+                      'PNG or JPG, maximum 5 photos',
+                      style: TextStyle(color: Colors.grey, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: images.length + (images.length < 5 ? 1 : 0),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemBuilder: (context, index) {
+                if (index == images.length) {
+                  return InkWell(
+                    onTap: onPickImages,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F8F8),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: Color(0xFF1DA5A6),
+                      ),
+                    ),
+                  );
+                }
+
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(images[index], fit: BoxFit.cover),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: InkWell(
+                          onTap: onRemoveImage == null
+                              ? null
+                              : () => onRemoveImage!(index),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

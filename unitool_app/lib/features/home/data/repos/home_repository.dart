@@ -6,13 +6,15 @@ class HomeRepository {
   final SupabaseClient _supabaseClient;
 
   HomeRepository({SupabaseClient? supabaseClient})
-      : _supabaseClient = supabaseClient ?? Supabase.instance.client;
+    : _supabaseClient = supabaseClient ?? Supabase.instance.client;
 
   Future<List<ToolModel>> fetchHomeTools() async {
     try {
       final response = await _supabaseClient
           .from('items')
-          .select('*, owner:profiles!owner_id(id, full_name, university, avatar_url)')
+          .select(
+            '*, owner:profiles!owner_id(id, full_name, university, faculty, avatar_url)',
+          )
           .order('created_at', ascending: false);
 
       final List<dynamic> data = response as List<dynamic>;

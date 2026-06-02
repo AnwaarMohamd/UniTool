@@ -1,5 +1,6 @@
 // lib/features/tools/presentation/widgets/tool_card.dart
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 
 class ToolCard extends StatelessWidget {
@@ -52,12 +53,19 @@ class ToolCard extends StatelessWidget {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(16),
                     ),
-                    child: Image.network(
-                      tool.imageUrl,
+                    child: CachedNetworkImage(
+                      imageUrl: tool.imageUrl,
                       height: 110,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
+                      placeholder: (_, __) => Container(
+                        height: 110,
+                        color: Colors.grey.shade100,
+                        child: const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                      errorWidget: (_, __, ___) => Container(
                         height: 110,
                         color: Colors.grey.shade200,
                         child: const Icon(

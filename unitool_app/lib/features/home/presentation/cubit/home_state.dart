@@ -5,32 +5,31 @@ abstract class HomeState {
 }
 
 class HomeInitial extends HomeState {}
+
 class HomeLoading extends HomeState {}
 
 class HomeLoaded extends HomeState {
-  final List<ToolModel> allTools;
-  final List<ToolModel> filteredTools;
-  final String selectedCategory;
-  final String searchQuery;
-  final List<String> favoriteToolIds; // لحفظ الـ IDs للأدوات المفضلة
-  final String userFaculty; // الكلية الخاصة باليوزر الحالي
-final List<String> categories;
   const HomeLoaded({
     required this.allTools,
     required this.filteredTools,
     required this.selectedCategory,
-    this.searchQuery = '',
-    required this.favoriteToolIds,
     required this.userFaculty,
     required this.categories,
+    this.searchQuery = '',
   });
+
+  final List<ToolModel> allTools;
+  final List<ToolModel> filteredTools;
+  final String selectedCategory;
+  final String searchQuery;
+  final String userFaculty;
+  final List<String> categories;
 
   HomeLoaded copyWith({
     List<ToolModel>? allTools,
     List<ToolModel>? filteredTools,
     String? selectedCategory,
     String? searchQuery,
-    List<String>? favoriteToolIds,
     String? userFaculty,
     List<String>? categories,
   }) {
@@ -39,7 +38,6 @@ final List<String> categories;
       filteredTools: filteredTools ?? this.filteredTools,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       searchQuery: searchQuery ?? this.searchQuery,
-      favoriteToolIds: favoriteToolIds ?? this.favoriteToolIds,
       userFaculty: userFaculty ?? this.userFaculty,
       categories: categories ?? this.categories,
     );
@@ -47,6 +45,7 @@ final List<String> categories;
 }
 
 class HomeError extends HomeState {
-  final String message;
   const HomeError(this.message);
+
+  final String message;
 }
