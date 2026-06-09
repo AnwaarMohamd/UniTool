@@ -4,6 +4,9 @@ class DiscoverFilters {
     this.category,
     this.faculty,
     this.rentalPeriod,
+    this.listingType,
+    this.minRentalDuration,
+    this.maxRentalDuration,
     this.minPrice,
     this.maxPrice,
     this.availableNow = false,
@@ -13,6 +16,9 @@ class DiscoverFilters {
   final String? category;
   final String? faculty;
   final String? rentalPeriod;
+  final String? listingType;
+  final int? minRentalDuration;
+  final int? maxRentalDuration;
   final double? minPrice;
   final double? maxPrice;
   final bool availableNow;
@@ -22,6 +28,9 @@ class DiscoverFilters {
         category != null ||
         faculty != null ||
         rentalPeriod != null ||
+        listingType != null ||
+        minRentalDuration != null ||
+        maxRentalDuration != null ||
         minPrice != null ||
         maxPrice != null ||
         availableNow;
@@ -32,12 +41,18 @@ class DiscoverFilters {
     String? category,
     String? faculty,
     String? rentalPeriod,
+    String? listingType,
+    int? minRentalDuration,
+    int? maxRentalDuration,
     double? minPrice,
     double? maxPrice,
     bool? availableNow,
     bool clearCategory = false,
     bool clearFaculty = false,
     bool clearRentalPeriod = false,
+    bool clearListingType = false,
+    bool clearMinRentalDuration = false,
+    bool clearMaxRentalDuration = false,
     bool clearMinPrice = false,
     bool clearMaxPrice = false,
   }) {
@@ -48,6 +63,13 @@ class DiscoverFilters {
       rentalPeriod: clearRentalPeriod
           ? null
           : rentalPeriod ?? this.rentalPeriod,
+      listingType: clearListingType ? null : listingType ?? this.listingType,
+      minRentalDuration: clearMinRentalDuration
+          ? null
+          : minRentalDuration ?? this.minRentalDuration,
+      maxRentalDuration: clearMaxRentalDuration
+          ? null
+          : maxRentalDuration ?? this.maxRentalDuration,
       minPrice: clearMinPrice ? null : minPrice ?? this.minPrice,
       maxPrice: clearMaxPrice ? null : maxPrice ?? this.maxPrice,
       availableNow: availableNow ?? this.availableNow,

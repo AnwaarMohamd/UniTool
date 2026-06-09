@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/theme/app_text_styles.dart';
 
@@ -40,7 +41,7 @@ Future<void> showErrorDialog(
                   color: AppColors.error.withOpacity(0.15),
                 ),
                 child: const Icon(
-                  Icons.error_outline_rounded,
+                  Remix.error_warning_line,
                   size: 50,
                   color: AppColors.error,
                 ),

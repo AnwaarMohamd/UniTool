@@ -30,6 +30,7 @@ class ProfileScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: const Text(
             "My Profile",
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
@@ -208,12 +209,6 @@ class ProfileScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 16),
 
-                          // Settings Options with Modern Design
-                          ProfileOptionTile(
-                            icon: Remix.history_line,
-                            title: "My History & Activity",
-                            onTap: () {},
-                          ),
                           ProfileOptionTile(
                             icon: Remix.shield_keyhole_line,
                             title: "Account Security & Password",

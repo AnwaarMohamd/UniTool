@@ -37,14 +37,28 @@ class AddItemCubit extends Cubit<AddItemState> {
   int currentPage = 0;
   bool isSubmitting = false;
 
+  void setListingType(String listingType) {
+    itemData.listingType = listingType == 'sale' ? 'sale' : 'rent';
+    if (itemData.isForSale) {
+      itemData.rentalPeriod = '';
+      itemData.deposit = null;
+    } else if (itemData.rentalPeriod.trim().isEmpty) {
+      itemData.rentalPeriod = 'Per Day';
+    }
+    if (isClosed) return;
+    emit(AddItemFormUpdated());
+  }
+
   void setImages(List<File> images) {
     itemData.images = images.take(5).toList();
+    if (isClosed) return;
     emit(AddItemFormUpdated());
   }
 
   void removeImageAt(int index) {
     if (index < 0 || index >= itemData.images.length) return;
     itemData.images = List<File>.from(itemData.images)..removeAt(index);
+    if (isClosed) return;
     emit(AddItemFormUpdated());
   }
 
@@ -58,6 +72,7 @@ class AddItemCubit extends Cubit<AddItemState> {
     itemData.category = category.trim();
     itemData.description = description.trim();
     itemData.condition = condition.trim();
+    if (isClosed) return;
     emit(AddItemFormUpdated());
   }
 
@@ -65,10 +80,13 @@ class AddItemCubit extends Cubit<AddItemState> {
     required double price,
     double? deposit,
     required String rentalPeriod,
+    int? quantity,
   }) {
     itemData.price = price;
     itemData.deposit = deposit;
     itemData.rentalPeriod = rentalPeriod.trim();
+    itemData.quantity = quantity ?? 1;
+    if (isClosed) return;
     emit(AddItemFormUpdated());
   }
 
@@ -78,26 +96,32 @@ class AddItemCubit extends Cubit<AddItemState> {
   }) {
     itemData.availabilityDate = availabilityDate;
     itemData.location = location.trim();
+    if (isClosed) return;
     emit(AddItemFormUpdated());
   }
 
   void changePage(int page) {
     currentPage = page;
+    if (isClosed) return;
     emit(AddItemPageChanged(currentPage));
   }
 
   Future<void> submitListing() async {
     if (isSubmitting) return;
+    if (isClosed) return;
 
     isSubmitting = true;
     emit(AddItemLoading());
 
     try {
       await _repository.createItem(itemData);
+      if (isClosed) return;
       emit(AddItemSuccess());
     } on AddItemException catch (error) {
+      if (isClosed) return;
       emit(AddItemError(error.message));
     } catch (_) {
+      if (isClosed) return;
       emit(
         AddItemError(
           'Something went wrong while listing your item. Please try again.',

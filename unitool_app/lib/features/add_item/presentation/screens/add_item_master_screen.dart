@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/di/dependency_injection.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
@@ -17,6 +18,7 @@ class AddItemMasterScreen extends StatefulWidget {
 
 class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
   final PageController _pageController = PageController();
+  String? _selectedListingType;
 
   @override
   void dispose() {
@@ -42,7 +44,7 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                   final isLoading = state is AddItemLoading;
                   return IconButton(
                     icon: const Icon(
-                      Icons.arrow_back,
+                      Remix.arrow_left_s_line,
                       color: Color(0xFF135A5B),
                     ),
                     onPressed: isLoading
@@ -75,107 +77,223 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                 ],
               ),
             ),
-            body: BlocConsumer<AddItemCubit, AddItemState>(
-              listener: (context, state) {
-                if (state is AddItemPageChanged) {
-                  _pageController.animateToPage(
-                    state.currentPage,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                  );
-                } else if (state is AddItemSuccess) {
-                  showSuccessDialog(
-                    context,
-                    title: 'Item Listed Successfully!',
-                    message:
-                        'Your item has been listed on UniTool. You can view it in your profile.',
-                    buttonText: 'Continue',
-                    onPressed: () => Navigator.pop(context),
-                  );
-                } else if (state is AddItemError) {
-                  showErrorDialog(
-                    context,
+            body: _selectedListingType == null
+                ? _ListingTypeChooser(
+                    onSelected: (type) {
+                      context.read<AddItemCubit>().setListingType(type);
+                      setState(() => _selectedListingType = type);
+                    },
+                  )
+                : BlocConsumer<AddItemCubit, AddItemState>(
+                    listener: (context, state) {
+                      if (state is AddItemPageChanged) {
+                        _pageController.animateToPage(
+                          state.currentPage,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      } else if (state is AddItemSuccess) {
+                        showSuccessDialog(
+                          context,
+                          title: 'Item Listed Successfully!',
+                          message:
+                              'Your item has been listed on UniTool. You can view it in your profile.',
+                          buttonText: 'Continue',
+                          onPressed: () => Navigator.pop(context),
+                        );
+                      } else if (state is AddItemError) {
+                        showErrorDialog(
+                          context,
 
-                    title: 'Failed to List Item',
-                    message: state.message,
-                    buttonText: 'Try Again',
-                  );
-                }
-              },
-              builder: (context, state) {
-                final cubit = context.read<AddItemCubit>();
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20.0,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          title: 'Failed to List Item',
+                          message: state.message,
+                          buttonText: 'Try Again',
+                        );
+                      }
+                    },
+                    builder: (context, state) {
+                      final cubit = context.read<AddItemCubit>();
+                      return Column(
                         children: [
-                          Text(
-                            'STEP ${cubit.currentPage + 1} OF 3',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF135A5B),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20.0,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'STEP ${cubit.currentPage + 1} OF 3',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF135A5B),
+                                  ),
+                                ),
+                                Text(
+                                  cubit.currentPage == 0
+                                      ? 'Basic Information'
+                                      : cubit.currentPage == 1
+                                      ? 'Pricing & Rental Period'
+                                      : 'Final Details',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Text(
-                            cubit.currentPage == 0
-                                ? 'Basic Information'
-                                : cubit.currentPage == 1
-                                ? 'Pricing & Rental Period'
-                                : 'Final Details',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20.0,
+                            ),
+                            child: Row(
+                              children: List.generate(3, (index) {
+                                return Expanded(
+                                  child: Container(
+                                    height: 6,
+                                    margin: EdgeInsets.only(
+                                      right: index == 2 ? 0 : 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: index <= cubit.currentPage
+                                          ? const Color(0xFF1DA5A6)
+                                          : Colors.grey.shade200,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: PageView(
+                              controller: _pageController,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                Step1BasicInfoScreen(cubit: cubit),
+                                Step2PricingScreen(cubit: cubit),
+                                Step3LocationScreen(cubit: cubit),
+                              ],
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                      child: Row(
-                        children: List.generate(3, (index) {
-                          return Expanded(
-                            child: Container(
-                              height: 6,
-                              margin: EdgeInsets.only(
-                                right: index == 2 ? 0 : 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: index <= cubit.currentPage
-                                    ? const Color(0xFF1DA5A6)
-                                    : Colors.grey.shade200,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: PageView(
-                        controller: _pageController,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: [
-                          Step1BasicInfoScreen(cubit: cubit),
-                          Step2PricingScreen(cubit: cubit),
-                          Step3LocationScreen(cubit: cubit),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+                      );
+                    },
+                  ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ListingTypeChooser extends StatelessWidget {
+  const _ListingTypeChooser({required this.onSelected});
+
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'What would you like to create?',
+            style: TextStyle(
+              color: Color(0xFF135A5B),
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Choose the listing type so UniTool can show the right fields.',
+            style: TextStyle(color: Colors.grey.shade700),
+          ),
+          const SizedBox(height: 28),
+          _ListingTypeCard(
+            icon: Remix.calendar_check_line,
+            title: 'For Rent',
+            subtitle: 'Set rental price, duration, availability, and deposit.',
+            onTap: () => onSelected('rent'),
+          ),
+          const SizedBox(height: 14),
+          _ListingTypeCard(
+            icon: Remix.shopping_bag_3_line,
+            title: 'For Sale',
+            subtitle: 'Set a sale price, condition, quantity-ready details.',
+            onTap: () => onSelected('sale'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ListingTypeCard extends StatelessWidget {
+  const _ListingTypeCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFF1DA5A6).withOpacity(0.2)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F6F6),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: const Color(0xFF1DA5A6)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: TextStyle(color: Colors.grey.shade700)),
+                ],
+              ),
+            ),
+            const Icon(Remix.arrow_right_s_line, color: Color(0xFF1DA5A6)),
+          ],
+        ),
       ),
     );
   }

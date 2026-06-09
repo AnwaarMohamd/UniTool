@@ -195,6 +195,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _showFilterSheet(DiscoverFilters filters) async {
+    final discoverCubit = context.read<DiscoverCubit>();
     final minController = TextEditingController(
       text: filters.minPrice?.toStringAsFixed(0) ?? '',
     );
@@ -360,7 +361,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             onPressed: () {
                               Navigator.pop(sheetContext);
                               _searchController.clear();
-                              context.read<DiscoverCubit>().clearFilters();
+                              discoverCubit.clearFilters();
                             },
                             child: const Text('Clear'),
                           ),
@@ -380,7 +381,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                 maxController.text.trim(),
                               );
                               Navigator.pop(sheetContext);
-                              context.read<DiscoverCubit>().updateFilters(
+                              discoverCubit.updateFilters(
                                 draft.copyWith(
                                   minPrice: min,
                                   maxPrice: max,
@@ -434,7 +435,7 @@ class _Header extends StatelessWidget {
               children: [
                 Text(
                   'Discover',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 30, color: AppColors.primary, fontWeight: FontWeight.bold , fontFamily: 'Roboto'),
                 ),
                 SizedBox(height: 4),
                 Text(

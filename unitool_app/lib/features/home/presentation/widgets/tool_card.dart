@@ -129,7 +129,7 @@ class ToolCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        " / ${tool.rentalPeriod}",
+                        tool.priceSuffix,
                         style: const TextStyle(
                           color: Colors.grey,
                           fontSize: 10,

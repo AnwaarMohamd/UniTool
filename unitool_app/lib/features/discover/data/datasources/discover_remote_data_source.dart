@@ -44,6 +44,18 @@ class DiscoverRemoteDataSourceImpl implements DiscoverRemoteDataSource {
     if (filters.rentalPeriod != null) {
       query = query.eq('rental_period', filters.rentalPeriod!);
     }
+    if (filters.listingType != null) {
+      query = query.eq('listing_type', filters.listingType!);
+    }
+    if (filters.faculty != null) {
+      query = query.eq('owner.faculty', filters.faculty!);
+    }
+    if (filters.minRentalDuration != null) {
+      query = query.gte('rental_duration_min', filters.minRentalDuration!);
+    }
+    if (filters.maxRentalDuration != null) {
+      query = query.lte('rental_duration_max', filters.maxRentalDuration!);
+    }
     if (filters.minPrice != null) {
       query = query.gte('price', filters.minPrice!);
     }
@@ -59,14 +71,6 @@ class DiscoverRemoteDataSourceImpl implements DiscoverRemoteDataSource {
         .order('created_at', ascending: false)
         .range(start, end);
 
-    final tools = response.map((json) => ToolModel.fromSupabase(json)).where((
-      tool,
-    ) {
-      final faculty = filters.faculty;
-      if (faculty == null) return true;
-      return tool.ownerFaculty.toLowerCase() == faculty.toLowerCase();
-    }).toList();
-
-    return tools;
+    return response.map((json) => ToolModel.fromSupabase(json)).toList();
   }
 }

@@ -12,6 +12,8 @@ class HomeLoaded extends HomeState {
   const HomeLoaded({
     required this.allTools,
     required this.filteredTools,
+    required this.rentalTools,
+    required this.saleTools,
     required this.selectedCategory,
     required this.userFaculty,
     required this.categories,
@@ -20,6 +22,8 @@ class HomeLoaded extends HomeState {
 
   final List<ToolModel> allTools;
   final List<ToolModel> filteredTools;
+  final List<ToolModel> rentalTools;
+  final List<ToolModel> saleTools;
   final String selectedCategory;
   final String searchQuery;
   final String userFaculty;
@@ -28,6 +32,8 @@ class HomeLoaded extends HomeState {
   HomeLoaded copyWith({
     List<ToolModel>? allTools,
     List<ToolModel>? filteredTools,
+    List<ToolModel>? rentalTools,
+    List<ToolModel>? saleTools,
     String? selectedCategory,
     String? searchQuery,
     String? userFaculty,
@@ -36,6 +42,8 @@ class HomeLoaded extends HomeState {
     return HomeLoaded(
       allTools: allTools ?? this.allTools,
       filteredTools: filteredTools ?? this.filteredTools,
+      rentalTools: rentalTools ?? this.rentalTools,
+      saleTools: saleTools ?? this.saleTools,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       searchQuery: searchQuery ?? this.searchQuery,
       userFaculty: userFaculty ?? this.userFaculty,

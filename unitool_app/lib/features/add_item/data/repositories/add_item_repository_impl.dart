@@ -5,6 +5,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/repositories/add_item_repository.dart';
+import '../../../notifications/data/notification_repository.dart';
 import '../datasource/add_item_remote_data_source.dart';
 import '../models/add_item_model.dart';
 import 'add_item_exceptions.dart';
@@ -13,11 +14,15 @@ class AddItemRepositoryImpl implements AddItemRepository {
   AddItemRepositoryImpl({
     required AddItemRemoteDataSource remoteDataSource,
     required SupabaseClient supabase,
+    NotificationRepository? notificationRepository,
   }) : _remoteDataSource = remoteDataSource,
-       _supabase = supabase;
+       _supabase = supabase,
+       _notificationRepository =
+           notificationRepository ?? NotificationRepository(supabase: supabase);
 
   final AddItemRemoteDataSource _remoteDataSource;
   final SupabaseClient _supabase;
+  final NotificationRepository _notificationRepository;
 
   @override
   Future<void> createItem(AddItemModel item) async {
@@ -63,10 +68,17 @@ class AddItemRepositoryImpl implements AddItemRepository {
     }
 
     try {
-      await _remoteDataSource.insertItem(
+      final itemId = await _remoteDataSource.insertItem(
         item: item,
         ownerId: userId,
         imageUrls: imageUrls,
+      );
+      await _notificationRepository.createNotification(
+        userId: userId,
+        type: 'item_added',
+        content: '${item.title} was added successfully.',
+        actorId: userId,
+        itemId: itemId,
       );
     } on SocketException {
       developer.log('Network error while inserting item', name: 'AddItem');
@@ -127,13 +139,18 @@ class AddItemRepositoryImpl implements AddItemRepository {
       throw const AddItemValidationException('Choose an item condition.');
     }
     if (item.price <= 0) {
-      throw const AddItemValidationException('Enter a valid rental price.');
+      throw AddItemValidationException(
+        item.isForRent ? 'Enter a valid rental price.' : 'Enter a valid sale price.',
+      );
     }
-    if (item.deposit != null && item.deposit! < 0) {
+    if (item.isForRent && item.deposit != null && item.deposit! < 0) {
       throw const AddItemValidationException('Deposit cannot be negative.');
     }
-    if (rentalPeriod.isEmpty) {
+    if (item.isForRent && rentalPeriod.isEmpty) {
       throw const AddItemValidationException('Choose a rental period.');
+    }
+    if (item.isForSale && item.quantity < 1) {
+      throw const AddItemValidationException('Quantity must be at least 1.');
     }
     if (availabilityDate == null) {
       throw const AddItemValidationException('Choose an availability date.');

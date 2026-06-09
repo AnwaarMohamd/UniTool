@@ -4,6 +4,8 @@ import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/presentation/widgets/tool_card.dart';
 
 class RecentlyAddedSection extends StatelessWidget {
+  final String title;
+  final String emptyMessage;
   final List<ToolModel> tools;
   final List<String> favoriteIds;
   final Function(String) onFavToggle;
@@ -11,6 +13,8 @@ class RecentlyAddedSection extends StatelessWidget {
 
   const RecentlyAddedSection({
     super.key,
+    this.title = 'Available For Rent',
+    this.emptyMessage = 'No available listings in this section',
     required this.tools,
     required this.favoriteIds,
     required this.onFavToggle,
@@ -22,13 +26,10 @@ class RecentlyAddedSection extends StatelessWidget {
     final displayedTools = tools.take(4).toList();
 
     if (displayedTools.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 100,
         child: Center(
-          child: Text(
-            "No tools recently added in this category",
-            style: TextStyle(color: Colors.grey),
-          ),
+          child: Text(emptyMessage, style: TextStyle(color: Colors.grey)),
         ),
       );
     }
@@ -42,7 +43,7 @@ class RecentlyAddedSection extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Recently Added", style: AppTextStyles.heading2),
+              Text(title, style: AppTextStyles.heading2),
 
               // 🔥 improved See All button
               InkWell(

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:remixicon/remixicon.dart';
 
 import '../cubit/add_item_cubit.dart';
 
@@ -128,7 +129,7 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.lightbulb_outline, color: Color(0xFF1DA5A6)),
+                  const Icon(Remix.lightbulb_line, color: Color(0xFF1DA5A6)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -418,7 +419,7 @@ class _ImagePickerPanel extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.file_upload_outlined,
+                      Remix.file_upload_line,
                       color: Color(0xFF1DA5A6),
                       size: 32,
                     ),
@@ -460,7 +461,7 @@ class _ImagePickerPanel extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
-                        Icons.add_photo_alternate_outlined,
+                        Remix.image_add_line,
                         color: Color(0xFF1DA5A6),
                       ),
                     ),
@@ -487,7 +488,7 @@ class _ImagePickerPanel extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
-                              Icons.close,
+                              Remix.close_line,
                               color: Colors.white,
                               size: 16,
                             ),

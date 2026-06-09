@@ -23,6 +23,20 @@ class InfoScrollWidget extends StatelessWidget {
         'val': tool.location,
         'color': Colors.blue,
       },
+      if (tool.isForRent)
+        {
+          'icon': Remix.calendar_event_line,
+          'title': 'Rent Period',
+          'val': tool.rentalPeriod,
+          'color': Colors.orange,
+        }
+      else
+        {
+          'icon': Remix.shopping_bag_3_line,
+          'title': 'Quantity',
+          'val': tool.quantity.toString(),
+          'color': Colors.orange,
+        },
       {
         'icon': Remix.checkbox_circle_line,
         'title': 'Status',
@@ -70,7 +84,9 @@ class InfoScrollWidget extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: i == 2 ? item['color'] as Color : Colors.black87,
+                    color: item['title'] == 'Status'
+                        ? item['color'] as Color
+                        : Colors.black87,
                   ),
                 ),
               ],

@@ -13,7 +13,11 @@ class ToolModel {
     required this.ownerName,
     required this.ownerUniversity,
     required this.ownerAvatar,
+    this.listingType = 'rent',
+    this.deposit = 0.0,
+    this.quantity = 1,
     this.availabilityDate,
+    this.ownerId,
     this.ownerFaculty = 'Unknown Faculty',
   });
 
@@ -27,7 +31,11 @@ class ToolModel {
   final String category;
   final String location;
   final bool available;
+  final String listingType;
+  final double deposit;
+  final int quantity;
   final DateTime? availabilityDate;
+  final String? ownerId;
   final String ownerName;
   final String ownerUniversity;
   final String ownerAvatar;
@@ -48,15 +56,21 @@ class ToolModel {
       title: json['title']?.toString() ?? 'No Title',
       description: json['description']?.toString() ?? '',
       price: (json['price'] is num) ? (json['price'] as num).toDouble() : 0.0,
+      deposit: (json['deposit'] is num)
+          ? (json['deposit'] as num).toDouble()
+          : 0.0,
+      quantity: (json['quantity'] is num) ? (json['quantity'] as num).toInt() : 1,
       rentalPeriod: json['rental_period']?.toString() ?? 'Per Day',
       condition: json['condition']?.toString() ?? 'Good',
       category: json['category']?.toString() ?? 'General',
       location: json['location']?.toString() ?? '',
       available: json['available'] == true,
+      listingType: _normalizeListingType(json['listing_type']),
       availabilityDate: rawAvailabilityDate == null
           ? null
           : DateTime.tryParse(rawAvailabilityDate),
       imageUrl: fetchedImageUrl,
+      ownerId: json['owner_id']?.toString() ?? ownerMap['id']?.toString(),
       ownerName: ownerMap['full_name']?.toString() ?? 'Unknown Student',
       ownerUniversity:
           ownerMap['university']?.toString() ?? 'Unknown University',
@@ -65,5 +79,18 @@ class ToolModel {
           'https://ui-avatars.com/api/?name=Owner',
       ownerFaculty: ownerMap['faculty']?.toString() ?? 'Unknown Faculty',
     );
+  }
+
+  bool get isForRent => listingType == 'rent';
+  bool get isForSale => listingType == 'sale';
+
+  String get priceSuffix => isForRent ? ' / $rentalPeriod' : '';
+
+  String get actionLabel => isForRent ? 'Rent Now' : 'Buy Now';
+
+  static String _normalizeListingType(dynamic value) {
+    final raw = value?.toString().trim().toLowerCase();
+    if (raw == 'sale' || raw == 'sell' || raw == 'purchase') return 'sale';
+    return 'rent';
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/theme/app_text_styles.dart';
 
@@ -65,7 +66,7 @@ Future<void> showVerificationDialog(
                 ),
 
                 child: const Icon(
-                  Icons.mark_email_unread_rounded,
+                  Remix.mail_line,
 
                   size: 50,
 

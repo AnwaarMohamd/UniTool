@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 
@@ -36,7 +37,7 @@ class CategoryRatingWidget extends StatelessWidget {
           ),
           child: const Row(
             children: [
-              Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+              Icon(Remix.star_fill, color: Colors.amber, size: 18),
               SizedBox(width: 4),
               Text("4.8", style: TextStyle(fontWeight: FontWeight.bold)),
             ],

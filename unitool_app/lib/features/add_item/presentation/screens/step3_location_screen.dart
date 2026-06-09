@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:remixicon/remixicon.dart';
 
 import '../cubit/add_item_cubit.dart';
 
@@ -61,7 +62,7 @@ class _Step3LocationScreenState extends State<Step3LocationScreen> {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.gpp_good_outlined, color: Color(0xFF1DA5A6)),
+                  Icon(Remix.shield_check_line, color: Color(0xFF1DA5A6)),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -85,10 +86,7 @@ class _Step3LocationScreenState extends State<Step3LocationScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          color: Color(0xFF1DA5A6),
-                        ),
+                        Icon(Remix.map_pin_line, color: Color(0xFF1DA5A6)),
                         SizedBox(width: 8),
                         Text(
                           'Availability & Location',
@@ -117,7 +115,10 @@ class _Step3LocationScreenState extends State<Step3LocationScreen> {
                           : _formatDate(selectedDate!),
                       decoration: _inputDecoration(
                         hintText: 'Choose availability date',
-                        suffixIcon: const Icon(Icons.calendar_today, size: 18),
+                        suffixIcon: const Icon(
+                          Remix.calendar_event_line,
+                          size: 18,
+                        ),
                       ),
                       validator: (_) {
                         final date = selectedDate;
@@ -171,7 +172,7 @@ class _Step3LocationScreenState extends State<Step3LocationScreen> {
                       decoration: _inputDecoration(
                         hintText: 'e.g., Main Campus, Building 5',
                         prefixIcon: const Icon(
-                          Icons.location_on,
+                          Remix.map_pin_line,
                           size: 18,
                           color: Colors.grey,
                         ),
@@ -209,7 +210,7 @@ class _Step3LocationScreenState extends State<Step3LocationScreen> {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.info_outline, color: Colors.blue, size: 18),
+                  Icon(Remix.information_line, color: Colors.blue, size: 18),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(

@@ -5,13 +5,14 @@ import 'package:unitool_app/core/services/auth_gate_screen.dart';
 import 'package:unitool_app/features/add_item/presentation/screens/add_item_master_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
+import 'package:unitool_app/features/notifications/presentation/notifications_screen.dart';
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/product_datails/ui/product_details_screen.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
 import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart';
 import '../../features/login/ui/login_screen.dart';
-import '../../features/auth/presentation/screens/terms_screen.dart';
-import '../../features/auth/presentation/screens/privacy_screen.dart';
+import '../../features/privacy_terms/presentation/screens/terms_screen.dart';
+import '../../features/privacy_terms/presentation/screens/privacy_screen.dart';
 
 class AppRouter {
   static Route onGenerateRoute(RouteSettings settings) {
@@ -28,6 +29,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const PrivacyScreen());
       case '/addItem':
         return MaterialPageRoute(builder: (_) => const AddItemMasterScreen());
+      case '/notifications':
+        return MaterialPageRoute(builder: (_) => NotificationsScreen());
 
       case '/home':
       case '/mainShell':

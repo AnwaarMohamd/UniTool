@@ -10,8 +10,10 @@ class AddItemModel {
     this.price = 0.0,
     this.deposit,
     this.rentalPeriod = 'Per Day',
+    this.quantity = 1,
     this.availabilityDate,
     this.location = '',
+    this.listingType = 'rent',
   });
 
   List<File> images;
@@ -22,8 +24,13 @@ class AddItemModel {
   double price;
   double? deposit;
   String rentalPeriod;
+  int quantity;
   DateTime? availabilityDate;
   String location;
+  String listingType;
+
+  bool get isForRent => listingType == 'rent';
+  bool get isForSale => listingType == 'sale';
 
   Map<String, Object?> toSupabaseJson(
     String ownerId,
@@ -36,10 +43,11 @@ class AddItemModel {
       'category': category.trim(),
       'condition': condition.trim(),
       'price': price,
-      'rental_period': rentalPeriod.trim(),
+      'listing_type': listingType,
+      'rental_period': isForRent ? rentalPeriod.trim() : null,
       'availability_date': availabilityDate?.toIso8601String().split('T').first,
       'location': location.trim(),
-      'deposit': deposit,
+      'deposit': isForRent ? deposit : null,
       'image_paths': uploadedImagePaths,
       'available': true,
     };

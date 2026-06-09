@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 
 class ImageHeaderWidget extends StatelessWidget {
@@ -28,7 +29,8 @@ class ImageHeaderWidget extends StatelessWidget {
               errorBuilder: (_, __, ___) => Container(
                 color: Colors.grey.shade200,
                 child: const Icon(
-                  Icons.image_not_supported_outlined,
+                  Remix.image_line,
+
                   color: Colors.grey,
                   size: 40,
                 ),

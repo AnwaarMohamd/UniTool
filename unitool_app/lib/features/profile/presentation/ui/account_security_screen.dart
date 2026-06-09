@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
@@ -65,7 +66,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 decoration: InputDecoration(
                   labelText: "Enter New Password",
                   prefixIcon: const Icon(
-                    Icons.lock_outline_rounded,
+                    Remix.lock_line,
                     color: AppColors.primary,
                   ),
                   border: OutlineInputBorder(
@@ -112,7 +113,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.verified_user, color: Colors.green),
+                    Icon(Remix.verified_badge_fill, color: Colors.green),
                     SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -164,7 +165,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.delete_forever, color: Colors.red),
+                        Icon(Remix.delete_bin_line, color: Colors.red),
                         SizedBox(width: 8),
                         Text(
                           "Danger Zone / Delete Account",

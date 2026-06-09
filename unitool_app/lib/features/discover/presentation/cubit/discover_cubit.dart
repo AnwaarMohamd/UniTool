@@ -17,6 +17,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
 
   Future<void> loadInitial() async {
     _page = 0;
+    if (isClosed) return;
     emit(const DiscoverLoading());
     await _loadPage(replace: true);
   }
@@ -34,6 +35,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
       return;
     }
 
+    if (isClosed) return;
     emit(currentState.copyWith(isLoadingMore: true));
     _page++;
     await _loadPage(replace: false);
@@ -42,6 +44,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
   Future<void> updateFilters(DiscoverFilters filters) async {
     _filters = filters;
     _page = 0;
+    if (isClosed) return;
     emit(const DiscoverLoading());
     await _loadPage(replace: true);
   }
@@ -57,6 +60,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
         page: _page,
         pageSize: _pageSize,
       );
+      if (isClosed) return;
       final hasMore = tools.length == _pageSize;
 
       if (replace || state is! DiscoverLoaded) {
@@ -65,6 +69,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
       }
 
       final currentState = state as DiscoverLoaded;
+      if (isClosed) return;
       emit(
         currentState.copyWith(
           tools: [...currentState.tools, ...tools],
@@ -74,6 +79,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
         ),
       );
     } catch (error) {
+      if (isClosed) return;
       emit(DiscoverError(error.toString().replaceFirst('Exception: ', '')));
     }
   }

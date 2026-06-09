@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
@@ -103,7 +104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 controller: _nameController,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(
-                    Icons.person_outline_rounded,
+                    Remix.user_line,
                     color: AppColors.primary,
                   ),
                   border: OutlineInputBorder(
@@ -142,7 +143,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 onChanged: (val) => setState(() => _selectedUniversity = val),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(
-                    Icons.school_outlined,
+                    Remix.graduation_cap_line,
                     color: AppColors.primary,
                   ),
                   border: OutlineInputBorder(
@@ -183,7 +184,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 onChanged: (val) => setState(() => _selectedFaculty = val),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(
-                    Icons.business_center_outlined,
+                    Remix.briefcase_line,
                     color: AppColors.primary,
                   ),
                   border: OutlineInputBorder(

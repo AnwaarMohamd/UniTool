@@ -32,6 +32,8 @@ class HomeCubit extends Cubit<HomeState> {
         HomeLoaded(
           allTools: _cachedTools,
           filteredTools: _cachedTools,
+          rentalTools: _cachedTools.where((tool) => tool.isForRent).toList(),
+          saleTools: _cachedTools.where((tool) => tool.isForSale).toList(),
           selectedCategory: 'All',
           userFaculty: _userFaculty,
           searchQuery: '',
@@ -73,9 +75,12 @@ class HomeCubit extends Cubit<HomeState> {
           .toList();
     }
 
+    if (isClosed) return;
     emit(
       currentState.copyWith(
         filteredTools: filtered,
+        rentalTools: filtered.where((tool) => tool.isForRent).toList(),
+        saleTools: filtered.where((tool) => tool.isForSale).toList(),
         selectedCategory: targetCategory,
         searchQuery: targetSearch,
       ),

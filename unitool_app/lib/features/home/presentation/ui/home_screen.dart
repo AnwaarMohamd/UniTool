@@ -76,6 +76,9 @@ class HomeScreen extends StatelessWidget {
                             searchTxt: value,
                           );
                         },
+                        onNotificationsTap: () {
+                          Navigator.pushNamed(context, '/notifications');
+                        },
                       ),
 
                       const SizedBox(height: 16),
@@ -99,7 +102,30 @@ class HomeScreen extends StatelessWidget {
                               : context.read<FavoritesCubit>().favoriteIds;
 
                           return RecentlyAddedSection(
-                            tools: state.filteredTools,
+                            title: 'Available For Rent',
+                            emptyMessage:
+                                'No rental listings match your search',
+                            tools: state.rentalTools,
+                            favoriteIds: favoriteIds,
+                            onFavToggle: (id) {
+                              context.read<FavoritesCubit>().toggleFavorite(id);
+                            },
+                            onViewAllPressed: () =>
+                                onViewAllPressed(state.filteredTools),
+                          );
+                        },
+                      ),
+
+                      BlocBuilder<FavoritesCubit, FavoritesState>(
+                        builder: (context, favoritesState) {
+                          final favoriteIds = favoritesState is FavoritesLoaded
+                              ? favoritesState.favoriteIds
+                              : context.read<FavoritesCubit>().favoriteIds;
+
+                          return RecentlyAddedSection(
+                            title: 'Available For Purchase',
+                            emptyMessage: 'No sale listings match your search',
+                            tools: state.saleTools,
                             favoriteIds: favoriteIds,
                             onFavToggle: (id) {
                               context.read<FavoritesCubit>().toggleFavorite(id);

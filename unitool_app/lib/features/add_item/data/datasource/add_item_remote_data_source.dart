@@ -12,7 +12,7 @@ abstract class AddItemRemoteDataSource {
     required String userId,
   });
 
-  Future<void> insertItem({
+  Future<String> insertItem({
     required AddItemModel item,
     required String ownerId,
     required List<String> imageUrls,
@@ -57,15 +57,18 @@ class AddItemRemoteDataSourceImpl implements AddItemRemoteDataSource {
   }
 
   @override
-  Future<void> insertItem({
+  Future<String> insertItem({
     required AddItemModel item,
     required String ownerId,
     required List<String> imageUrls,
   }) async {
     developer.log('Inserting item for owner $ownerId', name: 'AddItem');
-    await _supabase
+    final response = await _supabase
         .from('items')
-        .insert(item.toSupabaseJson(ownerId, imageUrls));
+        .insert(item.toSupabaseJson(ownerId, imageUrls))
+        .select('id')
+        .single();
+    return response['id'].toString();
   }
 
   String _sanitizeFileName(String fileName) {

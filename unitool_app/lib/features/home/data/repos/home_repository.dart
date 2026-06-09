@@ -10,18 +10,25 @@ class HomeRepository {
 
   Future<List<ToolModel>> fetchHomeTools() async {
     try {
-      final response = await _supabaseClient
-          .from('items')
-          .select(
-            '*, owner:profiles!owner_id(id, full_name, university, faculty, avatar_url)',
-          )
-          .order('created_at', ascending: false);
+      final rentResponse = await _fetchByListingType('rent');
+      final saleResponse = await _fetchByListingType('sale');
+      final response = [...rentResponse, ...saleResponse];
 
-      final List<dynamic> data = response as List<dynamic>;
-      return data.map((json) => ToolModel.fromSupabase(json)).toList();
+      return response.map((json) => ToolModel.fromSupabase(json)).toList();
     } catch (e) {
       throw Exception('Failed to fetch tools: $e');
     }
+  }
+
+  Future<List<dynamic>> _fetchByListingType(String listingType) async {
+    return await _supabaseClient
+        .from('items')
+        .select(
+          '*, owner:profiles!owner_id(id, full_name, university, faculty, avatar_url)',
+        )
+        .eq('listing_type', listingType)
+        .order('created_at', ascending: false)
+        .limit(12) as List<dynamic>;
   }
 
   Future<String> fetchUserFaculty() async {

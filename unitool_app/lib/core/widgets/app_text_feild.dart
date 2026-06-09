@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/helpers/app_regex.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/theme/app_text_styles.dart';
@@ -99,8 +100,8 @@ class _AppTextFieldState extends State<AppTextField> {
         },
         icon: Icon(
           obscure
-              ? Icons.visibility_off_rounded
-              : Icons.visibility_rounded,
+              ? Remix.eye_off_line
+              : Remix.eye_line,
           color: AppColors.grey,
         ),
       );
@@ -126,8 +127,8 @@ class _AppTextFieldState extends State<AppTextField> {
 
               child: Icon(
                 _isValidEmail
-                    ? Icons.check_circle_rounded
-                    : Icons.cancel_rounded,
+                    ? Remix.checkbox_circle_fill
+                    : Remix.close_circle_fill,
 
                 key: ValueKey(_isValidEmail),
 
