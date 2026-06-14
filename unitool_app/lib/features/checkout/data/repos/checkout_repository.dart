@@ -54,15 +54,6 @@ class CheckoutRepository {
         .single();
     final rentalId = rental['id'].toString();
 
-    await _notificationRepository.createNotification(
-      userId: tool.ownerId!,
-      type: 'rental_request',
-      content: 'New rental received for ${tool.title}.',
-      actorId: user.id,
-      itemId: tool.id,
-      rentalId: rentalId,
-    );
-
     final conversationId = await _messagingRepository
         .getOrCreateConversationWith(
           otherUserId: tool.ownerId!,
@@ -71,6 +62,16 @@ class CheckoutRepository {
           transactionId: rentalId,
           transactionType: 'rent',
         );
+
+    await _notificationRepository.createNotification(
+      userId: tool.ownerId!,
+      type: 'rental_request',
+      content: 'New rental received for ${tool.title}.',
+      actorId: user.id,
+      itemId: tool.id,
+      rentalId: rentalId,
+      conversationId: conversationId,
+    );
 
     return CheckoutTransactionResult(
       transactionId: rentalId,
@@ -109,13 +110,11 @@ class CheckoutRepository {
         .single();
     final purchaseId = purchase['id'].toString();
 
-    await _notificationRepository.createNotification(
-      userId: tool.ownerId!,
-      type: 'purchase_received',
-      content: 'New purchase received for ${tool.title}.',
-      actorId: user.id,
-      itemId: tool.id,
-    );
+    await _supabaseClient
+        .from('items')
+        .update({'available': false})
+        .eq('id', tool.id)
+        .eq('listing_type', 'sale');
 
     final conversationId = await _messagingRepository
         .getOrCreateConversationWith(
@@ -125,6 +124,16 @@ class CheckoutRepository {
           transactionId: purchaseId,
           transactionType: 'sale',
         );
+
+    await _notificationRepository.createNotification(
+      userId: tool.ownerId!,
+      type: 'purchase_received',
+      content: 'New purchase received for ${tool.title}.',
+      actorId: user.id,
+      itemId: tool.id,
+      purchaseId: purchaseId,
+      conversationId: conversationId,
+    );
 
     return CheckoutTransactionResult(
       transactionId: purchaseId,

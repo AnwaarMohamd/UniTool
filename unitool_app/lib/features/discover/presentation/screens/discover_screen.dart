@@ -612,6 +612,14 @@ class _MarketplaceToolCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isUnavailable = !tool.available;
+    final cardColor = isUnavailable ? const Color(0xFFE1E6E7) : Colors.white;
+    final primaryTextColor = isUnavailable
+        ? const Color(0xFF455154)
+        : Colors.black;
+    final secondaryTextColor =
+        isUnavailable ? const Color(0xFF6A7578) : Colors.black54;
+
     return InkWell(
       onTap: () => Navigator.pushNamed(
         context,
@@ -621,11 +629,11 @@ class _MarketplaceToolCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.07),
+              color: Colors.black.withValues(alpha: isUnavailable ? 0.1 : 0.07),
               blurRadius: 18,
               offset: const Offset(0, 10),
             ),
@@ -658,6 +666,17 @@ class _MarketplaceToolCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (isUnavailable)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(18),
+                        ),
+                        child: Container(
+                          color: Colors.black.withValues(alpha: 0.22),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 10,
                     left: 10,
@@ -696,7 +715,8 @@ class _MarketplaceToolCard extends StatelessWidget {
                     tool.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: primaryTextColor,
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
@@ -706,7 +726,7 @@ class _MarketplaceToolCard extends StatelessWidget {
                     tool.location.isEmpty ? tool.ownerFaculty : tool.location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.black54, fontSize: 11),
+                    style: TextStyle(color: secondaryTextColor, fontSize: 11),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -714,8 +734,10 @@ class _MarketplaceToolCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           '${tool.price.toStringAsFixed(0)} EGP',
-                          style: const TextStyle(
-                            color: AppColors.primary,
+                          style: TextStyle(
+                            color: isUnavailable
+                                ? const Color(0xFF3F6668)
+                                : AppColors.primary,
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
                           ),
@@ -723,8 +745,10 @@ class _MarketplaceToolCard extends StatelessWidget {
                       ),
                       Text(
                         tool.rentalPeriod,
-                        style: const TextStyle(
-                          color: Colors.black45,
+                        style: TextStyle(
+                          color: isUnavailable
+                              ? const Color(0xFF6A7578)
+                              : Colors.black45,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),

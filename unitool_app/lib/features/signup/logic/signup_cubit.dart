@@ -10,6 +10,7 @@ class SignupCubit extends Cubit<SignupState> {
 
   // ==================== Navigation ====================
   void nextStep() {
+    if (isClosed) return;
     if (!validateStep()) return;
     if (state.step < 2) {
       emit(state.copyWith(step: state.step + 1));
@@ -19,22 +20,57 @@ class SignupCubit extends Cubit<SignupState> {
   }
 
   void backStep() {
+    if (isClosed) return;
     if (state.step > 0) {
       emit(state.copyWith(step: state.step - 1));
     }
   }
 
   // ==================== Update Methods ====================
-  void updateName(String v) => emit(state.copyWith(name: v));
-  void updateEmail(String v) => emit(state.copyWith(email: v));
-  void updateUniversity(String v) =>
-      emit(state.copyWith(university: v, faculty: null));
-  void updateFaculty(String v) => emit(state.copyWith(faculty: v));
-  void updateImage(String path) => emit(state.copyWith(idImagePath: path));
-  void updatePassword(String v) => emit(state.copyWith(password: v));
-  void updateConfirm(String v) => emit(state.copyWith(confirmPassword: v));
-  void updateTermsAgreement(bool? value) =>
-      emit(state.copyWith(agreeToTerms: value ?? false));
+  void updateName(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(name: v));
+  }
+
+  void updateEmail(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(email: v));
+  }
+
+  void updateUniversity(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(university: v, faculty: null));
+  }
+
+  void updateFaculty(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(faculty: v));
+  }
+
+  void updateImage(String path) {
+    if (isClosed) return;
+    emit(state.copyWith(idImagePath: path));
+  }
+
+  void updatePassword(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(password: v));
+  }
+
+  void updateConfirm(String v) {
+    if (isClosed) return;
+    emit(state.copyWith(confirmPassword: v));
+  }
+
+  void updateTermsAgreement(bool? value) {
+    if (isClosed) return;
+    emit(state.copyWith(agreeToTerms: value ?? false));
+  }
+
+  void clearError() {
+    if (isClosed) return;
+    emit(state.copyWith(errorMessage: null));
+  }
 
   // ==================== Check Google User====================
 
@@ -42,6 +78,7 @@ class SignupCubit extends Cubit<SignupState> {
     final user = Supabase.instance.client.auth.currentUser;
 
     if (user != null) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           step: 1,
@@ -61,12 +98,14 @@ class SignupCubit extends Cubit<SignupState> {
 
   // ==================== Google Sign Up ====================
   Future<void> signUpWithGoogle() async {
+    if (isClosed) return;
     emit(state.copyWith(loading: true, errorMessage: null));
 
     try {
       await _repository.signInWithGoogle();
       final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
+        if (isClosed) return;
         emit(
           state.copyWith(
             step: 1,
@@ -80,10 +119,12 @@ class SignupCubit extends Cubit<SignupState> {
         );
       }
     } catch (e) {
+      if (isClosed) return;
       emit(
         state.copyWith(errorMessage: "Google Sign In failed: ${e.toString()}"),
       );
     } finally {
+      if (isClosed) return;
       emit(state.copyWith(loading: false));
     }
   }
@@ -113,6 +154,7 @@ class SignupCubit extends Cubit<SignupState> {
   Future<void> submit() async {
     print("SUBMIT START");
 
+    if (isClosed) return;
     emit(state.copyWith(loading: true, errorMessage: null));
 
     try {
@@ -180,12 +222,15 @@ class SignupCubit extends Cubit<SignupState> {
 
       print("PROFILE SAVED");
 
+      if (isClosed) return;
       emit(state.copyWith(success: true));
     } catch (e) {
       print("ERROR => $e");
 
+      if (isClosed) return;
       emit(state.copyWith(errorMessage: e.toString()));
     } finally {
+      if (isClosed) return;
       emit(state.copyWith(loading: false));
     }
   }

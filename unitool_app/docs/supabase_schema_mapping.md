@@ -9,7 +9,7 @@
 - `listing_type` -> `rent` or `sale`
 - `rental_period` -> rent listings only
 - `deposit` -> rent listings only
-- `quantity` -> sale listings
+- `quantity` -> database default only; the app treats sale listings as a single item
 - `availability_date`
 - `available`
 - `image_paths` -> first image displayed as `ToolModel.imageUrl`

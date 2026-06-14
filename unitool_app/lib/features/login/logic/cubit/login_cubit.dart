@@ -12,6 +12,7 @@ class LoginCubit extends Cubit<LoginState> {
   final passwordController = TextEditingController();
 
   Future<void> login() async {
+    if (isClosed) return;
     emit(LoginLoading());
 
     try {
@@ -20,8 +21,10 @@ class LoginCubit extends Cubit<LoginState> {
         password: passwordController.text.trim(),
       );
 
+      if (isClosed) return;
       emit(LoginSuccess());
     } catch (e) {
+      if (isClosed) return;
       emit(LoginError(e.toString()));
     }
   }
@@ -30,6 +33,7 @@ class LoginCubit extends Cubit<LoginState> {
     try {
       await repo.signInWithGoogle();
     } catch (e) {
+      if (isClosed) return;
       emit(LoginError(e.toString()));
     }
   }

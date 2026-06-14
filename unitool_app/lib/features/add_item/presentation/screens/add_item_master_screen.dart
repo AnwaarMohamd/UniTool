@@ -99,7 +99,7 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                           message:
                               'Your item has been listed on UniTool. You can view it in your profile.',
                           buttonText: 'Continue',
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Navigator.pushReplacementNamed(context, '/home'),
                         );
                       } else if (state is AddItemError) {
                         showErrorDialog(

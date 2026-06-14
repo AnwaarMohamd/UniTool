@@ -16,6 +16,36 @@ class ConversationSummary {
   final String lastMessage;
   final DateTime? lastMessageAt;
   final int unreadCount;
+
+  factory ConversationSummary.fromCache(Map<String, dynamic> json) {
+    return ConversationSummary(
+      id: json['id']?.toString() ?? '',
+      participantId: json['participantId']?.toString() ?? '',
+      participantName: json['participantName']?.toString() ?? 'Student',
+      participantAvatar:
+          json['participantAvatar']?.toString() ??
+          'https://ui-avatars.com/api/?name=Student',
+      lastMessage: json['lastMessage']?.toString() ?? 'No messages yet',
+      lastMessageAt: DateTime.tryParse(
+        json['lastMessageAt']?.toString() ?? '',
+      )?.toLocal(),
+      unreadCount: (json['unreadCount'] is num)
+          ? (json['unreadCount'] as num).toInt()
+          : 0,
+    );
+  }
+
+  Map<String, dynamic> toCache() {
+    return {
+      'id': id,
+      'participantId': participantId,
+      'participantName': participantName,
+      'participantAvatar': participantAvatar,
+      'lastMessage': lastMessage,
+      'lastMessageAt': lastMessageAt?.toIso8601String(),
+      'unreadCount': unreadCount,
+    };
+  }
 }
 
 class ChatMessage {
@@ -43,7 +73,7 @@ class ChatMessage {
       content: json['content']?.toString() ?? '',
       status: json['status']?.toString() ?? 'sent',
       createdAt:
-          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+          DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
           DateTime.now(),
     );
   }

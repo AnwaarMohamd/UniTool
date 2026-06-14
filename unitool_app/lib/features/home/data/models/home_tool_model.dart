@@ -68,7 +68,7 @@ class ToolModel {
       listingType: _normalizeListingType(json['listing_type']),
       availabilityDate: rawAvailabilityDate == null
           ? null
-          : DateTime.tryParse(rawAvailabilityDate),
+          : DateTime.tryParse(rawAvailabilityDate)?.toLocal(),
       imageUrl: fetchedImageUrl,
       ownerId: json['owner_id']?.toString() ?? ownerMap['id']?.toString(),
       ownerName: ownerMap['full_name']?.toString() ?? 'Unknown Student',

@@ -40,7 +40,7 @@ class AddItemCubit extends Cubit<AddItemState> {
   void setListingType(String listingType) {
     itemData.listingType = listingType == 'sale' ? 'sale' : 'rent';
     if (itemData.isForSale) {
-      itemData.rentalPeriod = '';
+      itemData.rentalPeriod = 'sale_only';
       itemData.deposit = null;
     } else if (itemData.rentalPeriod.trim().isEmpty) {
       itemData.rentalPeriod = 'Per Day';
@@ -80,12 +80,12 @@ class AddItemCubit extends Cubit<AddItemState> {
     required double price,
     double? deposit,
     required String rentalPeriod,
-    int? quantity,
   }) {
     itemData.price = price;
     itemData.deposit = deposit;
-    itemData.rentalPeriod = rentalPeriod.trim();
-    itemData.quantity = quantity ?? 1;
+    itemData.rentalPeriod = rentalPeriod.isEmpty
+        ? 'sale_only'
+        : rentalPeriod.trim();
     if (isClosed) return;
     emit(AddItemFormUpdated());
   }

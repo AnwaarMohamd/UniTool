@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:remixicon/remixicon.dart';
+import 'package:unitool_app/core/helpers/error_dialog.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/favorites/presentation/cubit/favorites_cubit.dart';
@@ -14,11 +15,12 @@ import 'package:unitool_app/features/profile/presentation/cubit/profile_cubit.da
 import 'package:unitool_app/features/profile/presentation/cubit/profile_state.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_favorites_section.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_header_card.dart';
+import 'package:unitool_app/features/profile/presentation/widgets/profile_option_tile.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_shimmer_loading.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_stats_dashboard.dart';
-import 'package:unitool_app/features/profile/presentation/widgets/profile_option_tile.dart';
-import 'edit_profile_screen.dart';
+
 import 'account_security_screen.dart';
+import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -32,20 +34,20 @@ class ProfileScreen extends StatelessWidget {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: const Text(
-            "My Profile",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
+            'My Profile',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 23),
           ),
           centerTitle: true,
           elevation: 0,
           backgroundColor: Colors.transparent,
-          foregroundColor: Colors.black87,
+          foregroundColor: AppColors.text,
         ),
         body: BlocListener<ProfileCubit, ProfileState>(
           listener: (context, state) {
             if (state is ProfileActionSuccess) {
               showSuccessDialog(
                 context,
-                title: "تم بنجاح",
+                title: 'Profile Updated',
                 message: state.message,
               );
             }
@@ -58,211 +60,246 @@ class ProfileScreen extends StatelessWidget {
 
               if (profileState is ProfileLoaded) {
                 final profile = profileState.profile;
-
-                // Listen to HomeCubit changes using BlocBuilder
                 return BlocBuilder<FavoritesCubit, FavoritesState>(
                   builder: (context, favoritesState) {
-                    List<String> favoriteIds = [];
-                    List<ToolModel> allTools = [];
-
                     final homeState = context.watch<HomeCubit>().state;
-                    if (favoritesState is FavoritesLoaded) {
-                      favoriteIds = favoritesState.favoriteIds;
-                    } else {
-                      favoriteIds = context.read<FavoritesCubit>().favoriteIds;
-                    }
-
-                    if (homeState is HomeLoaded) {
-                      allTools = homeState.allTools;
-                    }
-
+                    final favoriteIds = favoritesState is FavoritesLoaded
+                        ? favoritesState.favoriteIds
+                        : context.read<FavoritesCubit>().favoriteIds;
+                    final allTools =
+                        homeState is HomeLoaded ? homeState.allTools : <ToolModel>[];
                     final favoriteTools = allTools
                         .where((tool) => favoriteIds.contains(tool.id))
                         .toList();
 
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Modern Profile Header
-                          ProfileHeaderCard(
-                            name: profile.fullName,
-                            faculty: profile.faculty,
-                            university: profile.university,
-                            avatarUrl: profileState.avatarUrl,
-                            onImageSelected: (imageFile) => context
-                                .read<ProfileCubit>()
-                                .updateProfileAvatar(imageFile),
-                            onEditPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => BlocProvider.value(
-                                    value: context.read<ProfileCubit>(),
-                                    child: EditProfileScreen(profile: profile),
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final horizontalPadding =
+                            constraints.maxWidth < 380 ? 14.0 : 20.0;
+
+                        return SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            12,
+                            horizontalPadding,
+                            40,
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 980),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ProfileHeaderCard(
+                                    name: profile.fullName,
+                                    faculty: profile.faculty,
+                                    university: profile.university,
+                                    avatarUrl: profileState.avatarUrl,
+                                    onImageSelected: (imageFile) => context
+                                        .read<ProfileCubit>()
+                                        .updateProfileAvatar(imageFile),
+                                    onEditPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => BlocProvider.value(
+                                            value: context.read<ProfileCubit>(),
+                                            child: EditProfileScreen(
+                                              profile: profile,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 32),
-
-                          // Modern Stats Section
-                          ProfileStatsDashboard(
-                            itemsListed: profile.itemsListed,
-                            activeRentals: profile.activeRentals,
-                            totalEarnings: profile.totalEarnings,
-                            totalSpent: profile.totalSpent,
-                          ),
-
-                          const SizedBox(height: 36),
-
-                          // Favorites Section with Modern Header
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 5,
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color: Colors.cyan,
-                                        borderRadius: BorderRadius.circular(
-                                          2.5,
-                                        ),
+                                  const SizedBox(height: 30),
+                                  const _ProfileSectionHeader(
+                                    icon: Remix.dashboard_3_line,
+                                    title: 'Student Dashboard',
+                                  ),
+                                  const SizedBox(height: 14),
+                                  ProfileStatsDashboard(
+                                    itemsListed: profile.itemsListed,
+                                    activeRentals: profile.activeRentals,
+                                    totalEarnings: profile.totalEarnings,
+                                    totalSpent: profile.totalSpent,
+                                  ),
+                                  const SizedBox(height: 32),
+                                  _ProfileSectionHeader(
+                                    icon: Remix.heart_3_line,
+                                    title: 'Favorites',
+                                    count: favoriteTools.length,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  ProfileFavoritesSection(
+                                    favoriteTools: favoriteTools,
+                                  ),
+                                  const SizedBox(height: 32),
+                                  const _ProfileSectionHeader(
+                                    icon: Remix.settings_3_line,
+                                    title: 'Account Settings',
+                                  ),
+                                  const SizedBox(height: 14),
+                                  ProfileOptionTile(
+                                    icon: Remix.shield_keyhole_line,
+                                    title: 'Account Security & Password',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const AccountSecurityScreen(),
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
-                                    const Text(
-                                      "Favorites",
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black87,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    if (favoriteTools.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.cyan.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          "${favoriteTools.length}",
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.cyan,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                ProfileFavoritesSection(
-                                  favoriteTools: favoriteTools,
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: 36),
-
-                          // Account Settings Section with Modern Header
-                          Row(
-                            children: [
-                              Container(
-                                width: 5,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: Colors.cyan,
-                                  borderRadius: BorderRadius.circular(2.5),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                "Account Settings",
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          ProfileOptionTile(
-                            icon: Remix.shield_keyhole_line,
-                            title: "Account Security & Password",
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AccountSecurityScreen(),
+                                  ),
+                                  ProfileOptionTile(
+                                    icon: Remix.logout_box_line,
+                                    title: 'Logout',
+                                    iconColor: Colors.red,
+                                    onTap: () async {
+                                      try {
+                                        await context
+                                            .read<ProfileCubit>()
+                                            .logout();
+                                        if (!context.mounted) return;
+                                        Navigator.pushNamedAndRemoveUntil(
+                                          context,
+                                          '/login',
+                                          (route) => false,
+                                        );
+                                      } catch (error) {
+                                        if (!context.mounted) return;
+                                        showErrorDialog(
+                                          context,
+                                          title: 'Logout Failed',
+                                          message: error
+                                              .toString()
+                                              .replaceFirst('Exception: ', ''),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                          ProfileOptionTile(
-                            icon: Remix.logout_box_line,
-                            title: "Logout",
-                            iconColor: Colors.red,
-                            onTap: () async {
-                              await context.read<ProfileCubit>().logout();
-                              if (context.mounted) {
-                                Navigator.pushNamedAndRemoveUntil(
-                                  context,
-                                  '/login',
-                                  (route) => false,
-                                );
-                              }
-                            },
-                          ),
-
-                          const SizedBox(height: 40),
-                        ],
-                      ),
+                        );
+                      },
                     );
                   },
                 );
               }
 
               if (profileState is ProfileError) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        color: Colors.red,
-                        size: 48,
-                      ),
-                      const SizedBox(height: 16),
-                      Text("Error: ${profileState.message}"),
-                    ],
-                  ),
-                );
+                return _ProfileErrorState(message: profileState.message);
               }
 
               return const SizedBox();
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileSectionHeader extends StatelessWidget {
+  const _ProfileSectionHeader({
+    required this.icon,
+    required this.title,
+    this.count,
+  });
+
+  final IconData icon;
+  final String title;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          height: 38,
+          width: 38,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 19),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        if (count != null && count! > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.accent.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              count.toString(),
+              style: const TextStyle(
+                color: AppColors.secondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ProfileErrorState extends StatelessWidget {
+  const _ProfileErrorState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 78,
+              width: 78,
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Remix.error_warning_line,
+                color: AppColors.error,
+                size: 34,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Could not load profile',
+              style: TextStyle(
+                color: AppColors.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600, height: 1.4),
+            ),
+          ],
         ),
       ),
     );

@@ -5,6 +5,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   ProductDetailsCubit() : super(ProductDetailsInitial());
 
   void startChatWithOwner({required String ownerId}) async {
+    if (isClosed) return;
     emit(ProductDetailsActionLoading());
     try {
       // هنا نربط مع الـ Repository لإنشاء غرفة شات في Supabase
@@ -18,6 +19,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   }
 
   void initiateCheckout({required String toolId, required String type}) {
+    if (isClosed) return;
     emit(ProductDetailsCheckoutStarted(type));
   }
 }

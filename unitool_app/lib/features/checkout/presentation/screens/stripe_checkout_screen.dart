@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/helpers/error_dialog.dart';
 import '../../../home/data/models/home_tool_model.dart';
 import '../../data/models/rental_request_model.dart';
 import '../../data/repos/checkout_repository.dart';
@@ -61,11 +62,11 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
       Navigator.pop(context, result);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showErrorDialog(
+        context,
+        title: 'Payment Could Not Finish',
+        message: _friendlyCheckoutError(e),
+        buttonText: 'Review Details',
       );
     } finally {
       if (mounted) setState(() => _isPaying = false);
@@ -95,9 +96,13 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
               child: const Icon(Remix.store_2_line, size: 18),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'ITI Final sandbox',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            const Flexible(
+              child: Text(
+                'ITI Final sandbox',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(width: 8),
             Container(
@@ -159,6 +164,21 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
       ),
     );
   }
+}
+
+String _friendlyCheckoutError(Object error) {
+  final message = error.toString();
+  if (message.contains('row-level security') &&
+      message.contains('conversations')) {
+    return 'Your payment record was created, but Supabase blocked opening the chat. Run the new checkout messaging RLS migration, then try again.';
+  }
+  if (message.contains('PGRST204') && message.contains('conversations')) {
+    return 'Your database is missing the checkout chat columns. Run supabase/migrations/20260611_checkout_messaging_rls_and_sale_fix.sql in Supabase, then try again.';
+  }
+  if (message.contains('row-level security')) {
+    return 'Supabase blocked this action with a row-level security policy. Please check the related table policy and try again.';
+  }
+  return message.replaceFirst('Exception: ', '');
 }
 
 class _OrderSummary extends StatelessWidget {
@@ -294,7 +314,7 @@ class _PaymentForm extends StatelessWidget {
               width: double.infinity,
               height: 58,
               child: ElevatedButton(
-                onPressed: isPaying ? null : () {},
+                onPressed: isPaying ? null : onPay,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF00D66F),
                   foregroundColor: Colors.black,
@@ -369,13 +389,14 @@ class _PaymentForm extends StatelessWidget {
                     prefixIcon: Remix.bank_card_line,
                     suffixText: 'VISA',
                     inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(16),
+                      CardNumberInputFormatter(),
                     ],
                     validator: (value) {
                       final digits =
                           (value ?? '').replaceAll(RegExp(r'\D'), '');
-                      if (digits.length < 12) return 'Enter a valid card number.';
+                      if (digits.length < 12) {
+                        return 'Enter a valid card number.';
+                      }
                       return null;
                     },
                   ),
@@ -389,14 +410,18 @@ class _PaymentForm extends StatelessWidget {
                           keyboardType: TextInputType.datetime,
                           prefixIcon: Remix.calendar_event_line,
                           inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9/]'),
-                            ),
-                            LengthLimitingTextInputFormatter(5),
+                            ExpiryDateInputFormatter(),
                           ],
                           validator: (value) {
-                            if ((value ?? '').trim().length < 4) {
-                              return 'Required.';
+                            final digits =
+                                (value ?? '').replaceAll(RegExp(r'\D'), '');
+                            if (digits.length != 4) {
+                              return 'Use MM/YY.';
+                            }
+                            final month =
+                                int.tryParse(digits.substring(0, 2)) ?? 0;
+                            if (month < 1 || month > 12) {
+                              return 'Invalid month.';
                             }
                             return null;
                           },
@@ -715,6 +740,48 @@ class _StripeField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class CardNumberInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limitedDigits = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < limitedDigits.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(limitedDigits[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class ExpiryDateInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limitedDigits = digits.length > 4 ? digits.substring(0, 4) : digits;
+    final formatted = limitedDigits.length <= 2
+        ? limitedDigits
+        : '${limitedDigits.substring(0, 2)}/${limitedDigits.substring(2)}';
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

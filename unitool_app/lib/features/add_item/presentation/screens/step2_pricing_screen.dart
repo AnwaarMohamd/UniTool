@@ -18,7 +18,6 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _priceController;
   late final TextEditingController _depositController;
-  late final TextEditingController _quantityController;
   late String selectedPeriod;
   String? _periodError;
 
@@ -51,9 +50,6 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
           ? _formatNumber(widget.cubit.itemData.deposit!)
           : '',
     );
-    _quantityController = TextEditingController(
-      text: widget.cubit.itemData.quantity.toString(),
-    );
     selectedPeriod = widget.cubit.itemData.rentalPeriod;
   }
 
@@ -61,7 +57,6 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
   void dispose() {
     _priceController.dispose();
     _depositController.dispose();
-    _quantityController.dispose();
     super.dispose();
   }
 
@@ -72,10 +67,7 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
       deposit: !isForRent || _depositController.text.trim().isEmpty
           ? null
           : double.parse(_depositController.text.trim()),
-      rentalPeriod: isForRent ? selectedPeriod : '',
-      quantity: isForRent
-          ? 1
-          : int.tryParse(_quantityController.text.trim()) ?? 1,
+      rentalPeriod: isForRent ? selectedPeriod : 'sale_only',
     );
   }
 
@@ -116,7 +108,10 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Remix.bank_card_line, color: Color(0xFF1DA5A6)),
+                        const Icon(
+                          Remix.bank_card_line,
+                          color: Color(0xFF1DA5A6),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           pricingTitle,
@@ -184,33 +179,6 @@ class _Step2PricingScreenState extends State<Step2PricingScreen> {
                           final deposit = double.tryParse(text);
                           if (deposit == null) return 'Enter a valid deposit.';
                           if (deposit < 0) return 'Deposit cannot be negative.';
-                          return null;
-                        },
-                      ),
-                    ],
-                    if (!isForRent) ...[
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Quantity Available',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        controller: _quantityController,
-                        enabled: !isLoading,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: _inputDecoration(prefixText: ''),
-                        validator: (value) {
-                          final quantity = int.tryParse(value?.trim() ?? '');
-                          if (quantity == null) return 'Quantity is required.';
-                          if (quantity < 1) return 'Quantity must be at least 1.';
                           return null;
                         },
                       ),

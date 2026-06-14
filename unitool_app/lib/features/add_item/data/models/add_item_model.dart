@@ -10,7 +10,6 @@ class AddItemModel {
     this.price = 0.0,
     this.deposit,
     this.rentalPeriod = 'Per Day',
-    this.quantity = 1,
     this.availabilityDate,
     this.location = '',
     this.listingType = 'rent',
@@ -24,7 +23,6 @@ class AddItemModel {
   double price;
   double? deposit;
   String rentalPeriod;
-  int quantity;
   DateTime? availabilityDate;
   String location;
   String listingType;
@@ -44,7 +42,7 @@ class AddItemModel {
       'condition': condition.trim(),
       'price': price,
       'listing_type': listingType,
-      'rental_period': isForRent ? rentalPeriod.trim() : null,
+      'rental_period': isForRent ? rentalPeriod.trim() : 'sale_only',
       'availability_date': availabilityDate?.toIso8601String().split('T').first,
       'location': location.trim(),
       'deposit': isForRent ? deposit : null,

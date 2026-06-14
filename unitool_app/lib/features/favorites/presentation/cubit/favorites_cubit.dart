@@ -14,11 +14,14 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   List<String> get favoriteIds => List.unmodifiable(_favoriteIds);
 
   Future<void> loadFavorites() async {
+    if (isClosed) return;
     emit(const FavoritesLoading());
     try {
       _favoriteIds = await _repository.getFavorites();
+      if (isClosed) return;
       emit(FavoritesLoaded(_favoriteIds));
     } catch (_) {
+      if (isClosed) return;
       emit(const FavoritesError('Failed to load favorites.'));
     }
   }
@@ -28,8 +31,10 @@ class FavoritesCubit extends Cubit<FavoritesState> {
 
     try {
       _favoriteIds = await _repository.toggleFavorite(itemId);
+      if (isClosed) return;
       emit(FavoritesLoaded(_favoriteIds));
     } catch (_) {
+      if (isClosed) return;
       emit(const FavoritesError('Failed to update favorites.'));
     }
   }

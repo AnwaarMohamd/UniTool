@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/messaging/data/conversation_model.dart';
 import 'package:unitool_app/features/messaging/data/messaging_repository.dart';
@@ -14,92 +15,299 @@ class ChatListScreen extends StatefulWidget {
 
 class _ChatListScreenState extends State<ChatListScreen> {
   final _repository = MessagingRepository();
+  List<ConversationSummary> _cachedConversations = const [];
+  bool _hasLoadedCachedConversations = false;
   int _refreshKey = 0;
 
   @override
   void initState() {
     super.initState();
+    _loadCachedConversations();
+  }
+
+  Future<void> _loadCachedConversations() async {
+    final conversations = await _repository.getCachedConversations();
+    if (!mounted) return;
+    setState(() {
+      _cachedConversations = conversations;
+      _hasLoadedCachedConversations = true;
+    });
   }
 
   Future<void> _refresh() async {
     setState(() => _refreshKey++);
-    await _repository.fetchConversations();
+    final conversations = await _repository.fetchConversations();
+    if (!mounted) return;
+    setState(() => _cachedConversations = conversations);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          "Messages",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
-        ),
-      ),
       body: StreamBuilder<List<ConversationSummary>>(
         key: ValueKey(_refreshKey),
         stream: _repository.watchConversations(),
+        initialData: _cachedConversations,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('Could not load messages: ${snapshot.error}'));
-          }
+          final isLoading = snapshot.connectionState == ConnectionState.waiting &&
+              !_hasLoadedCachedConversations &&
+              _cachedConversations.isEmpty;
           final conversations = snapshot.data ?? const [];
-          if (conversations.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                padding: const EdgeInsets.all(24),
-                children: const [
-                  SizedBox(height: 180),
-                  Icon(Icons.chat_bubble_outline, size: 48, color: Colors.grey),
-                  SizedBox(height: 12),
-                  Text(
-                    'No conversations yet',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Chats appear after a completed rental or purchase.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            );
-          }
 
           return RefreshIndicator(
+            color: AppColors.primary,
             onRefresh: _refresh,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(24),
-              itemCount: conversations.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final conversation = conversations[index];
-                return _ConversationTile(
-                  conversation: conversation,
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ChatScreen(
-                          conversationId: conversation.id,
-                          title: conversation.participantName,
-                        ),
-                      ),
-                    );
-                    _refresh();
-                  },
-                );
-              },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                _InboxHeader(conversations: conversations),
+                if (isLoading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (snapshot.hasError)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _InboxState(
+                      icon: Remix.wifi_off_line,
+                      title: 'Messages are taking a break',
+                      message: 'Could not load messages. Pull down to try again.',
+                    ),
+                  )
+                else if (conversations.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _InboxState(
+                      icon: Remix.chat_smile_2_line,
+                      title: 'No conversations yet',
+                      message:
+                          'Chats appear after a completed rental or purchase.',
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+                    sliver: SliverList.separated(
+                      itemCount: conversations.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final conversation = conversations[index];
+                        return _ConversationTile(
+                          conversation: conversation,
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ChatScreen(
+                                  conversationId: conversation.id,
+                                  title: conversation.participantName,
+                                  avatarUrl: conversation.participantAvatar,
+                                ),
+                              ),
+                            );
+                            _refresh();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _InboxHeader extends StatelessWidget {
+  const _InboxHeader({required this.conversations});
+
+  final List<ConversationSummary> conversations;
+
+  @override
+  Widget build(BuildContext context) {
+    final unreadTotal = conversations.fold<int>(
+      0,
+      (total, conversation) => total + conversation.unreadCount,
+    );
+
+    return SliverAppBar(
+      automaticallyImplyLeading: false,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      expandedHeight: 214,
+      pinned: true,
+      flexibleSpace: FlexibleSpaceBar(
+        collapseMode: CollapseMode.pin,
+        background: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Messages',
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineMedium
+                                ?.copyWith(
+                                  color: AppColors.text,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1,
+                                ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            'Campus deals, replies, and handoffs.',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      height: 44,
+                      width: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.secondary.withValues(alpha: 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Center(
+                            child: Icon(
+                              Remix.notification_3_line,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                          if (unreadTotal > 0)
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Container(
+                                height: 9,
+                                width: 9,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.border.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Remix.search_line, color: Colors.grey.shade500),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Search conversations',
+                        style: TextStyle(
+                          color: Colors.grey.shade500,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _HeaderPill(
+                      icon: Remix.chat_1_line,
+                      label: '${conversations.length} chats',
+                      selected: true,
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderPill(
+                      icon: Remix.flashlight_line,
+                      label: unreadTotal == 0 ? 'All caught up' : '$unreadTotal new',
+                      selected: unreadTotal > 0,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primary : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: selected ? AppColors.primary : AppColors.border,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: selected ? Colors.white : Colors.grey.shade600,
+          ),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.grey.shade700,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -113,69 +321,257 @@ class _ConversationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundImage: NetworkImage(conversation.participantAvatar),
-              backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+    final hasUnread = conversation.unreadCount > 0;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Ink(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: hasUnread
+                  ? AppColors.primary.withValues(alpha: 0.32)
+                  : Colors.transparent,
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    conversation.participantName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    conversation.lastMessage,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                  ),
-                ],
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.secondary.withValues(alpha: 0.06),
+                blurRadius: 18,
+                offset: const Offset(0, 10),
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  conversation.lastMessageAt == null
-                      ? ''
-                      : DateFormat('h:mm a').format(conversation.lastMessageAt!),
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
-                ),
-                if (conversation.unreadCount > 0) ...[
-                  const SizedBox(height: 8),
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      conversation.unreadCount.toString(),
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
+            ],
+          ),
+          child: Row(
+            children: [
+              _Avatar(
+                imageUrl: conversation.participantAvatar,
+                name: conversation.participantName,
+                isActive: hasUnread,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            conversation.participantName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.text,
+                              fontWeight:
+                                  hasUnread ? FontWeight.w800 : FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _formatConversationTime(conversation.lastMessageAt),
+                          style: TextStyle(
+                            color: hasUnread
+                                ? AppColors.primary
+                                : Colors.grey.shade500,
+                            fontSize: 11,
+                            fontWeight:
+                                hasUnread ? FontWeight.w800 : FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ],
-            ),
-          ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            conversation.lastMessage,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: hasUnread
+                                  ? AppColors.text
+                                  : Colors.grey.shade600,
+                              fontSize: 13,
+                              fontWeight:
+                                  hasUnread ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        if (hasUnread)
+                          Container(
+                            constraints: const BoxConstraints(minWidth: 24),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              conversation.unreadCount > 99
+                                  ? '99+'
+                                  : conversation.unreadCount.toString(),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          )
+                        else
+                          Icon(
+                            Remix.arrow_right_s_line,
+                            color: Colors.grey.shade400,
+                            size: 20,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.imageUrl,
+    required this.name,
+    required this.isActive,
+  });
+
+  final String imageUrl;
+  final String name;
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          height: 54,
+          width: 54,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: isActive
+                  ? const [AppColors.primary, AppColors.accent]
+                  : [Colors.grey.shade200, Colors.grey.shade100],
+            ),
+          ),
+          child: CircleAvatar(
+            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+            backgroundImage: NetworkImage(imageUrl),
+            onBackgroundImageError: (_, _) {},
+            child: Text(
+              _initials(name),
+              style: const TextStyle(
+                color: AppColors.secondary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 1,
+          bottom: 2,
+          child: Container(
+            height: 13,
+            width: 13,
+            decoration: BoxDecoration(
+              color: isActive ? AppColors.success : Colors.grey.shade300,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InboxState extends StatelessWidget {
+  const _InboxState({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            height: 82,
+            width: 82,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: AppColors.primary, size: 34),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.text,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+  final letters = parts.take(2).map((part) => part[0].toUpperCase()).join();
+  return letters.isEmpty ? 'U' : letters;
+}
+
+String _formatConversationTime(DateTime? value) {
+  if (value == null) return '';
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final date = DateTime(value.year, value.month, value.day);
+  if (date == today) return DateFormat('h:mm a').format(value);
+  if (date == today.subtract(const Duration(days: 1))) return 'Yesterday';
+  return DateFormat('MMM d').format(value);
 }

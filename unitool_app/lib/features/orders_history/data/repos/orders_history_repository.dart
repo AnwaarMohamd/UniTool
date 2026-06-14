@@ -60,6 +60,39 @@ class OrdersHistoryRepository {
     return ToolModel.fromSupabase(Map<String, dynamic>.from(response));
   }
 
+  Future<void> deleteRental(String rentalId) async {
+    final user = _supabaseClient.auth.currentUser;
+    if (user == null) {
+      throw Exception('You must be signed in to delete a rental.');
+    }
+    if (rentalId.isEmpty) {
+      throw Exception('This rental is missing its reference.');
+    }
+
+    final conversationIds = await _conversationIdsForRental(rentalId);
+    if (conversationIds.isNotEmpty) {
+      await _supabaseClient
+          .from('messages')
+          .delete()
+          .inFilter('conversation_id', conversationIds);
+      await _supabaseClient
+          .from('conversation_participants')
+          .delete()
+          .inFilter('conversation_id', conversationIds);
+      await _supabaseClient
+          .from('conversations')
+          .delete()
+          .inFilter('id', conversationIds);
+    }
+
+    await _deleteRentalNotifications(rentalId);
+    await _supabaseClient
+        .from('rentals')
+        .delete()
+        .eq('id', rentalId)
+        .or('borrower_id.eq.${user.id},renter_id.eq.${user.id}');
+  }
+
   Future<List<Map<String, dynamic>>> _fetchRentals(String userId) async {
     final response = await _supabaseClient
         .from('rentals')
@@ -67,7 +100,7 @@ class OrdersHistoryRepository {
         .eq('borrower_id', userId)
         .order('created_at', ascending: false);
 
-    return _asRows(response);
+    return _asRows(response).where(_isPaidRental).toList(growable: false);
   }
 
   Future<List<Map<String, dynamic>>> _fetchPurchases(String userId) async {
@@ -101,6 +134,51 @@ class OrdersHistoryRepository {
 
   String? _itemIdFromRow(Map<String, dynamic> row) {
     return row['item_id']?.toString() ?? row['tool_id']?.toString();
+  }
+
+  bool _isPaidRental(Map<String, dynamic> row) {
+    final status = row['status']?.toString().trim().toLowerCase();
+    final paymentStatus = row['payment_status']?.toString().trim().toLowerCase();
+    const paidStatuses = {
+      'active',
+      'completed',
+      'complete',
+      'confirmed',
+      'paid',
+      'succeeded',
+    };
+
+    if (paymentStatus != null && paymentStatus.isNotEmpty) {
+      return paidStatuses.contains(paymentStatus);
+    }
+    return paidStatuses.contains(status);
+  }
+
+  Future<List<String>> _conversationIdsForRental(String rentalId) async {
+    try {
+      final response = await _supabaseClient
+          .from('conversations')
+          .select('id')
+          .eq('rental_id', rentalId);
+      return _asRows(response)
+          .map((row) => row['id']?.toString())
+          .whereType<String>()
+          .toList(growable: false);
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST204') return const [];
+      rethrow;
+    }
+  }
+
+  Future<void> _deleteRentalNotifications(String rentalId) async {
+    try {
+      await _supabaseClient
+          .from('notifications')
+          .delete()
+          .eq('rental_id', rentalId);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST204') rethrow;
+    }
   }
 
   List<Map<String, dynamic>> _asRows(dynamic response) {

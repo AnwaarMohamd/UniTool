@@ -21,6 +21,13 @@ class ToolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedHeroTag =
         heroTag ?? 'tool-img-${tool.id}-${identityHashCode(this)}';
+    final isUnavailable = !tool.available;
+    final cardColor = isUnavailable ? const Color(0xFFE1E6E7) : Colors.white;
+    final primaryTextColor = isUnavailable
+        ? const Color(0xFF455154)
+        : Colors.black;
+    final secondaryTextColor =
+        isUnavailable ? const Color(0xFF6A7578) : Colors.grey;
 
     return GestureDetector(
       onTap: () {
@@ -32,11 +39,11 @@ class ToolCard extends StatelessWidget {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
+              color: Colors.black.withValues(alpha: isUnavailable ? 0.08 : 0.04),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
@@ -76,6 +83,17 @@ class ToolCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isUnavailable)
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.22),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 8,
                   right: 8,
@@ -102,7 +120,9 @@ class ToolCard extends StatelessWidget {
                   Text(
                     tool.category,
                     style: TextStyle(
-                      color: Colors.cyan.shade700,
+                      color: isUnavailable
+                          ? const Color(0xFF49666A)
+                          : Colors.cyan.shade700,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -112,7 +132,8 @@ class ToolCard extends StatelessWidget {
                     tool.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: primaryTextColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -122,24 +143,31 @@ class ToolCard extends StatelessWidget {
                     children: [
                       Text(
                         "${tool.price.toStringAsFixed(0)} EGP",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
-                          color: Color(0xFF1DA5A6),
+                          color: isUnavailable
+                              ? const Color(0xFF3F6668)
+                              : const Color(0xFF1DA5A6),
                         ),
                       ),
                       Text(
                         tool.priceSuffix,
-                        style: const TextStyle(
-                          color: Colors.grey,
+                        style: TextStyle(
+                          color: secondaryTextColor,
                           fontSize: 10,
                         ),
                       ),
                     ],
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6),
-                    child: Divider(height: 1, color: Color(0xFFEFEFEF)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(
+                      height: 1,
+                      color: isUnavailable
+                          ? const Color(0xFFC7D0D2)
+                          : const Color(0xFFEFEFEF),
+                    ),
                   ),
                   Row(
                     children: [
@@ -156,7 +184,8 @@ class ToolCard extends StatelessWidget {
                               tool.ownerName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
+                                color: primaryTextColor,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -165,9 +194,9 @@ class ToolCard extends StatelessWidget {
                               tool.ownerUniversity,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 8,
-                                color: Colors.grey,
+                                color: secondaryTextColor,
                               ),
                             ),
                           ],

@@ -149,9 +149,6 @@ class AddItemRepositoryImpl implements AddItemRepository {
     if (item.isForRent && rentalPeriod.isEmpty) {
       throw const AddItemValidationException('Choose a rental period.');
     }
-    if (item.isForSale && item.quantity < 1) {
-      throw const AddItemValidationException('Quantity must be at least 1.');
-    }
     if (availabilityDate == null) {
       throw const AddItemValidationException('Choose an availability date.');
     }

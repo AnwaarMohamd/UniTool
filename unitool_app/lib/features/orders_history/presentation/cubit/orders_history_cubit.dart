@@ -10,6 +10,7 @@ class OrdersHistoryCubit extends Cubit<OrdersHistoryState> {
   OrdersHistoryCubit(this._repository) : super(OrdersHistoryInitial());
 
   Future<void> loadOrdersHistory() async {
+    if (isClosed) return;
     emit(OrdersHistoryLoading());
     try {
       final allItems = await _repository.fetchUserOrdersHistory();
@@ -21,13 +22,21 @@ class OrdersHistoryCubit extends Cubit<OrdersHistoryState> {
           .where((item) => item.transactionType == 'buy')
           .toList();
 
+      if (isClosed) return;
       emit(OrdersHistoryLoaded(rentedItems: rented, purchasedItems: purchased));
     } catch (e) {
+      if (isClosed) return;
       emit(OrdersHistoryError(e.toString()));
     }
   }
 
   Future<ToolModel> fetchToolById(String itemId) {
     return _repository.fetchToolById(itemId);
+  }
+
+  Future<void> deleteRental(String rentalId) async {
+    if (isClosed) return;
+    await _repository.deleteRental(rentalId);
+    await loadOrdersHistory();
   }
 }

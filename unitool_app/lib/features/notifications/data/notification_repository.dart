@@ -7,6 +7,12 @@ class AppNotification {
     required this.content,
     required this.isRead,
     required this.createdAt,
+    this.itemId,
+    this.rentalId,
+    this.purchaseId,
+    this.conversationId,
+    this.actorId,
+    this.actorName,
   });
 
   final String id;
@@ -14,16 +20,28 @@ class AppNotification {
   final String content;
   final bool isRead;
   final DateTime createdAt;
+  final String? itemId;
+  final String? rentalId;
+  final String? purchaseId;
+  final String? conversationId;
+  final String? actorId;
+  final String? actorName;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: json['id']?.toString() ?? '',
-      type: json['type']?.toString() ?? 'account',
+      type: json['type']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
       isRead: json['is_read'] == true,
       createdAt:
-          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+          DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
           DateTime.now(),
+      itemId: json['item_id']?.toString(),
+      rentalId: json['rental_id']?.toString(),
+      purchaseId: json['purchase_id']?.toString(),
+      conversationId: json['conversation_id']?.toString(),
+      actorId: json['actor_id']?.toString(),
+      actorName: json['actor_name']?.toString(),
     );
   }
 }
@@ -66,25 +84,41 @@ class NotificationRepository {
     String? actorId,
     String? itemId,
     String? rentalId,
+    String? purchaseId,
+    String? conversationId,
   }) async {
-    final payload = {
+    final payload = <String, dynamic>{
       'user_id': userId,
       'content': content,
       'actor_id': actorId,
       'item_id': itemId,
       'rental_id': rentalId,
+      'purchase_id': purchaseId,
+      'conversation_id': conversationId,
       'is_read': false,
     };
 
     for (final candidateType in _typeCandidates(type)) {
-      try {
-        await _supabase.from('notifications').insert({
-          ...payload,
-          'type': candidateType,
-        });
-        return;
-      } on PostgrestException catch (error) {
-        if (error.code != '23514') rethrow;
+      final candidatePayload = Map<String, dynamic>.from(payload);
+      while (true) {
+        try {
+          await _supabase.from('notifications').insert({
+            ...candidatePayload,
+            'type': candidateType,
+          });
+          return;
+        } on PostgrestException catch (error) {
+          if (_isMissingColumn(error, 'conversation_id')) {
+            candidatePayload.remove('conversation_id');
+            continue;
+          }
+          if (_isMissingColumn(error, 'purchase_id')) {
+            candidatePayload.remove('purchase_id');
+            continue;
+          }
+          if (error.code != '23514') rethrow;
+          break;
+        }
       }
     }
   }
@@ -107,6 +141,16 @@ class NotificationRepository {
         .eq('is_read', false);
   }
 
+  Future<void> deleteNotification(String notificationId) async {
+    await _supabase.from('notifications').delete().eq('id', notificationId);
+  }
+
+  Future<void> deleteAllNotifications() async {
+    final userId = _userId;
+    if (userId == null) return;
+    await _supabase.from('notifications').delete().eq('user_id', userId);
+  }
+
   List<String> _typeCandidates(String type) {
     final normalizedType = _normalizeType(type);
     return [
@@ -127,5 +171,10 @@ class NotificationRepository {
       return 'message';
     }
     return normalized.isEmpty ? 'system' : normalized;
+  }
+
+  bool _isMissingColumn(PostgrestException error, String column) {
+    final message = error.message.toLowerCase();
+    return error.code == 'PGRST204' && message.contains(column);
   }
 }

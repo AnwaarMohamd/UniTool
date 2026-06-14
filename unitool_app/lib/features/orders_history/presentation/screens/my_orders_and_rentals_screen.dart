@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:unitool_app/core/helpers/error_dialog.dart';
+import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_popup.dart';
 import 'package:unitool_app/features/orders_history/widgets/empty_orders_view.dart';
 import 'package:unitool_app/features/orders_history/widgets/order_item_card.dart';
 import 'package:unitool_app/features/orders_history/widgets/orders_tab_bar.dart';
@@ -68,9 +70,35 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
     } catch (error) {
       if (!context.mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(
+      showErrorDialog(
         context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+        title: 'Item Unavailable',
+        message: error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
+  Future<void> _rentAgain(BuildContext context, OrderItemModel item) async {
+    try {
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+      final tool = await context.read<OrdersHistoryCubit>().fetchToolById(
+        item.itemId,
+      );
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      showRentPeriodPopup(context, tool);
+    } catch (error) {
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      showErrorDialog(
+        context,
+        title: 'Cannot Rent Again',
+        message: error.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
 
@@ -122,6 +150,7 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
                         _OrdersList(
                           items: state.rentedItems,
                           onItemTap: (item) => _openItemDetails(context, item),
+                          onRentAgain: (item) => _rentAgain(context, item),
                           emptyTitle: 'No rentals yet',
                           emptySubtitle:
                               'Your active and completed rentals will appear here after you rent an item.',
@@ -130,6 +159,7 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
                         _OrdersList(
                           items: state.purchasedItems,
                           onItemTap: (item) => _openItemDetails(context, item),
+                          onRentAgain: null,
                           emptyTitle: 'No shopping items yet',
                           emptySubtitle:
                               'Items you buy from other students will appear here.',
@@ -154,6 +184,7 @@ class _OrdersList extends StatelessWidget {
   const _OrdersList({
     required this.items,
     required this.onItemTap,
+    required this.onRentAgain,
     required this.emptyTitle,
     required this.emptySubtitle,
     required this.emptyIcon,
@@ -161,6 +192,7 @@ class _OrdersList extends StatelessWidget {
 
   final List<OrderItemModel> items;
   final ValueChanged<OrderItemModel> onItemTap;
+  final ValueChanged<OrderItemModel>? onRentAgain;
   final String emptyTitle;
   final String emptySubtitle;
   final IconData emptyIcon;
@@ -183,6 +215,9 @@ class _OrdersList extends StatelessWidget {
         itemBuilder: (context, index) => OrderItemCard(
           item: items[index],
           onTap: () => onItemTap(items[index]),
+          onRentAgain: onRentAgain == null
+              ? null
+              : () => onRentAgain!(items[index]),
         ),
       ),
     );

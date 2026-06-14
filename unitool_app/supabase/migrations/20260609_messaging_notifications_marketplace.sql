@@ -69,6 +69,7 @@ create table if not exists public.notifications (
   item_id uuid references public.items(id) on delete set null,
   rental_id uuid references public.rentals(id) on delete set null,
   purchase_id uuid references public.purchases(id) on delete set null,
+  conversation_id uuid references public.conversations(id) on delete cascade,
   type text not null,
   content text not null,
   is_read boolean not null default false,
@@ -86,6 +87,8 @@ create index if not exists idx_messages_conversation_created
   on public.messages(conversation_id, created_at);
 create index if not exists idx_notifications_user_created
   on public.notifications(user_id, created_at desc);
+create index if not exists idx_notifications_conversation
+  on public.notifications(conversation_id);
 
 alter table public.purchases enable row level security;
 alter table public.conversations enable row level security;
