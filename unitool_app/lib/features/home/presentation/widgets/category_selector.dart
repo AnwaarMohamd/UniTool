@@ -3,43 +3,56 @@ import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 
 class CategorySelector extends StatelessWidget {
-  final String selectedCategory;
-  final List<String> categories;
-  final Function(String) onCategorySelected;
-
   const CategorySelector({
     super.key,
-    required this.selectedCategory,
+    required this.selectedCategories,
     required this.categories,
-    required this.onCategorySelected,
+    required this.onCategoryToggled,
   });
+
+  final Set<String> selectedCategories;
+  final List<String> categories;
+  final ValueChanged<String> onCategoryToggled;
 
   IconData _iconForCategory(String category) {
     final catLower = category.toLowerCase().trim();
 
     if (catLower == 'all') {
       return Remix.apps_2_line;
-    } else if (catLower.contains('electronic')) {
+    } else if (catLower.contains('electronic') || catLower.contains('gadget')) {
       return Remix.cpu_line;
     } else if (catLower.contains('tool')) {
       return Remix.tools_line;
     } else if (catLower.contains('book')) {
       return Remix.book_2_line;
-    } else if (catLower.contains('lab') || catLower.contains('laboratory')) {
+    } else if (catLower.contains('lab')) {
       return Remix.flask_line;
     } else if (catLower.contains('sport')) {
       return Remix.basketball_line;
     } else if (catLower.contains('art')) {
-      return Remix.palette_line; // هيلقط "art supplies" علطول
-    } else if (catLower.contains('medic')) {
-      return Remix.heart_pulse_line;
-    } else if (catLower.contains('engineer')) {
-      return Remix.hammer_line;
+      return Remix.palette_line;
     } else if (catLower.contains('camera') || catLower.contains('photograph')) {
       return Remix.camera_line;
+    } else if (catLower.contains('music')) {
+      return Remix.music_2_line;
+    } else if (catLower.contains('game')) {
+      return Remix.gamepad_line;
+    } else if (catLower.contains('mobile')) {
+      return Remix.smartphone_line;
+    } else if (catLower.contains('printer')) {
+      return Remix.printer_line;
+    } else if (catLower.contains('calculat')) {
+      return Remix.calculator_line;
     } else {
-      return Remix.apps_2_line; // الأيقونة الافتراضية
+      return Remix.apps_2_line;
     }
+  }
+
+  bool _isSelected(String category) {
+    if (category == 'All') {
+      return selectedCategories.isEmpty;
+    }
+    return selectedCategories.contains(category);
   }
 
   @override
@@ -53,12 +66,12 @@ class CategorySelector extends StatelessWidget {
         itemCount: categories.length,
         itemBuilder: (context, index) {
           final category = categories[index];
-          final isSelected = selectedCategory == category;
+          final isSelected = _isSelected(category);
 
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: GestureDetector(
-              onTap: () => onCategorySelected(category),
+              onTap: () => onCategoryToggled(category),
               child: SizedBox(
                 width: 72,
                 child: Column(
@@ -103,10 +116,9 @@ class CategorySelector extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                        fontSize: 11,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected
                             ? AppColors.primary
                             : Colors.grey.shade700,

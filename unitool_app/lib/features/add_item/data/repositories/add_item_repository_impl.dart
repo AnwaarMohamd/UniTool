@@ -102,6 +102,48 @@ class AddItemRepositoryImpl implements AddItemRepository {
     }
   }
 
+  @override
+  Future<void> updateItem({
+    required String itemId,
+    required AddItemModel item,
+  }) async {
+    _validateItem(item);
+
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AddItemAuthenticationException();
+    }
+
+    final List<String> newImageUrls;
+    try {
+      newImageUrls = item.images.isEmpty
+          ? const []
+          : await _remoteDataSource.uploadImages(
+              images: item.images,
+              userId: userId,
+            );
+    } on SocketException {
+      throw const AddItemNetworkException();
+    } on StorageException catch (error) {
+      if (error.statusCode == '403' ||
+          error.message.toLowerCase().contains('row-level security')) {
+        throw const AddItemStoragePermissionException();
+      }
+      throw const AddItemStorageException();
+    }
+
+    try {
+      await _remoteDataSource.updateItem(
+        itemId: itemId,
+        item: item,
+        ownerId: userId,
+        imageUrls: newImageUrls,
+      );
+    } on PostgrestException {
+      throw const AddItemDatabaseException();
+    }
+  }
+
   void _validateItem(AddItemModel item) {
     final title = item.title.trim();
     final description = item.description.trim();
@@ -111,10 +153,10 @@ class AddItemRepositoryImpl implements AddItemRepository {
     final location = item.location.trim();
     final availabilityDate = item.availabilityDate;
 
-    if (item.images.isEmpty) {
+    if (item.images.isEmpty && item.existingImageUrls.isEmpty) {
       throw const AddItemValidationException('Add at least one image.');
     }
-    if (item.images.length > 5) {
+    if (item.images.length + item.existingImageUrls.length > 5) {
       throw const AddItemValidationException('You can upload up to 5 images.');
     }
     if (title.length < 3) {

@@ -6,10 +6,16 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
 class HomeHeader extends StatelessWidget {
-  HomeHeader({super.key, this.onSearchChanged, this.onNotificationsTap});
+  HomeHeader({
+    super.key,
+    this.onSearchChanged,
+    this.onNotificationsTap,
+    this.onFilterTap,
+  });
 
   final ValueChanged<String>? onSearchChanged;
   final VoidCallback? onNotificationsTap;
+  final VoidCallback? onFilterTap;
   final NotificationRepository _notificationRepository =
       NotificationRepository();
 
@@ -139,16 +145,20 @@ class HomeHeader extends StatelessWidget {
           hintText: "Search for tools, books...",
           hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
           prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-          suffixIcon: Container(
-            margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.tune_rounded,
-              color: AppColors.primary,
-              size: 20,
+          suffixIcon: InkWell(
+            onTap: onFilterTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              margin: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.tune_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
             ),
           ),
           border: InputBorder.none,

@@ -1,6 +1,7 @@
 // lib/core/services/auth_gate_screen.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:unitool_app/core/theme/app_color.dart';
 
 class AuthGateScreen extends StatefulWidget {
   const AuthGateScreen({super.key});
@@ -10,7 +11,6 @@ class AuthGateScreen extends StatefulWidget {
 }
 
 class _AuthGateScreenState extends State<AuthGateScreen> {
-
   @override
   void initState() {
     super.initState();
@@ -44,10 +44,12 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
 
       debugPrint("PROFILE => $profile");
 
-      final isProfileComplete = profile != null &&
+      final isProfileComplete =
+          profile != null &&
           profile['university'] != null &&
           profile['faculty'] != null &&
-          (profile['student_id_path'] != null || profile['is_verified'] == true);
+          (profile['student_id_path'] != null ||
+              profile['is_verified'] == true);
 
       /// 2. الحساب كامل -> الذهاب للـ Main Shell
       if (isProfileComplete) {
@@ -58,7 +60,6 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
         debugPrint("GO COMPLETE PROFILE");
         _navigateTo('/register');
       }
-
     } catch (e) {
       debugPrint("ERROR => $e");
       _navigateTo('/login');
@@ -69,18 +70,11 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
   void _navigateTo(String routeName) {
     if (!mounted) return;
 
-    Navigator.pushReplacementNamed(
-      context,
-      routeName,
-    );
+    Navigator.pushReplacementNamed(context, routeName);
   }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: CircularProgressIndicator(),
-      ),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.primary)));
   }
 }

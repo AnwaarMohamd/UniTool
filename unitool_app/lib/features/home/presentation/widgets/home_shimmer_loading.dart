@@ -70,22 +70,42 @@ class HomeShimmerLoading extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           // كروت المنتجات المزيّفة
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.75,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-            ),
-            itemCount: 4,
-            itemBuilder: (_, __) => Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const crossAxisCount = 2;
+              const crossAxisSpacing = 16.0;
+              const mainAxisSpacing = 16.0;
+              const childAspectRatio = 0.75;
+              const itemCount = 4;
+
+              final itemWidth = (constraints.maxWidth -
+                      crossAxisSpacing * (crossAxisCount - 1)) /
+                  crossAxisCount;
+              final itemHeight = itemWidth / childAspectRatio;
+              const rowCount = 2;
+              final gridHeight =
+                  rowCount * itemHeight + (rowCount - 1) * mainAxisSpacing;
+
+              return SizedBox(
+                height: gridHeight,
+                child: GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.75,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                  ),
+                  itemCount: itemCount,
+                  itemBuilder: (_, __) => Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

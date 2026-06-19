@@ -27,12 +27,44 @@ class AddItemError extends AddItemState {
 }
 
 class AddItemCubit extends Cubit<AddItemState> {
-  AddItemCubit({required AddItemRepository repository})
+  AddItemCubit({required AddItemRepository repository, this.editingItemId})
     : _repository = repository,
       super(AddItemInitial());
 
   final AddItemRepository _repository;
+  final String? editingItemId;
   final AddItemModel itemData = AddItemModel();
+
+  bool get isEditing => editingItemId != null && editingItemId!.isNotEmpty;
+
+  void loadFromTool({
+    required String itemId,
+    required String title,
+    required String category,
+    required String description,
+    required String condition,
+    required double price,
+    required double? deposit,
+    required String rentalPeriod,
+    required String listingType,
+    required DateTime? availabilityDate,
+    required String location,
+    required List<String> imageUrls,
+  }) {
+    itemData.title = title;
+    itemData.category = category;
+    itemData.description = description;
+    itemData.condition = condition;
+    itemData.price = price;
+    itemData.deposit = deposit;
+    itemData.rentalPeriod = rentalPeriod;
+    itemData.listingType = listingType;
+    itemData.availabilityDate = availabilityDate;
+    itemData.location = location;
+    itemData.existingImageUrls = List<String>.from(imageUrls);
+    if (isClosed) return;
+    emit(AddItemFormUpdated());
+  }
 
   int currentPage = 0;
   bool isSubmitting = false;
@@ -54,6 +86,17 @@ class AddItemCubit extends Cubit<AddItemState> {
     if (isClosed) return;
     emit(AddItemFormUpdated());
   }
+
+  void removeExistingImageAt(int index) {
+    if (index < 0 || index >= itemData.existingImageUrls.length) return;
+    itemData.existingImageUrls = List<String>.from(itemData.existingImageUrls)
+      ..removeAt(index);
+    if (isClosed) return;
+    emit(AddItemFormUpdated());
+  }
+
+  int get totalImageCount =>
+      itemData.images.length + itemData.existingImageUrls.length;
 
   void removeImageAt(int index) {
     if (index < 0 || index >= itemData.images.length) return;
@@ -114,7 +157,11 @@ class AddItemCubit extends Cubit<AddItemState> {
     emit(AddItemLoading());
 
     try {
-      await _repository.createItem(itemData);
+      if (isEditing) {
+        await _repository.updateItem(itemId: editingItemId!, item: itemData);
+      } else {
+        await _repository.createItem(itemData);
+      }
       if (isClosed) return;
       emit(AddItemSuccess());
     } on AddItemException catch (error) {

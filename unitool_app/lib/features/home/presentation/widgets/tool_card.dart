@@ -175,7 +175,7 @@ class ToolCard extends StatelessWidget {
                         radius: 11,
                         backgroundImage: NetworkImage(tool.ownerAvatar),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

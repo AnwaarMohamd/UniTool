@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
@@ -9,6 +10,7 @@ import 'package:unitool_app/features/checkout/data/repos/checkout_repository.dar
 import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_popup.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/messaging/presentation/chat_screen.dart';
+import 'package:unitool_app/features/product_datails/data/rental_status_repository.dart';
 
 class BottomBarWidget extends StatefulWidget {
   const BottomBarWidget({super.key, required this.tool});
@@ -21,10 +23,41 @@ class BottomBarWidget extends StatefulWidget {
 
 class _BottomBarWidgetState extends State<BottomBarWidget> {
   final _checkoutRepository = CheckoutRepository();
+  final _rentalStatusRepository = RentalStatusRepository();
   CheckoutTransactionResult? _lastTransaction;
   bool _isBuying = false;
+  DateTime? _rentedUntilDate;
+  bool _loadingRentalStatus = true;
 
   ToolModel get tool => widget.tool;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRentalStatus();
+  }
+
+  Future<void> _loadRentalStatus() async {
+    if (!tool.isForRent) {
+      if (mounted) setState(() => _loadingRentalStatus = false);
+      return;
+    }
+    try {
+      final endDate = await _rentalStatusRepository.fetchActiveRentalEndDate(
+        tool.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _rentedUntilDate = endDate;
+        _loadingRentalStatus = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingRentalStatus = false);
+    }
+  }
+
+  bool get _isCurrentlyRented =>
+      tool.isForRent && (!tool.available || _rentedUntilDate != null);
 
   Future<void> _buyNow() async {
     if (_isBuying || !tool.available) return;
@@ -79,10 +112,15 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
     );
   }
 
+  String _rentedUntilLabel() {
+    if (_rentedUntilDate == null) return 'Rented';
+    return 'Rented until ${DateFormat('MMM d, yyyy').format(_rentedUntilDate!)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final primaryLabel = tool.isForRent ? 'Rent Now' : 'Buy Now';
-    final unavailableLabel = tool.isForRent ? 'Rented' : 'Unavailable';
+    final showRentedStatus = tool.isForRent && _isCurrentlyRented;
 
     return Positioned(
       bottom: 0,
@@ -135,36 +173,60 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: tool.available
-                          ? tool.isForRent
-                              ? () {
-                                  HapticFeedback.mediumImpact();
-                                  showRentPeriodPopup(context, tool);
-                                }
-                              : _buyNow
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(
-                        _isBuying
-                            ? 'Buying...'
-                            : tool.available
-                                ? primaryLabel
-                                : unavailableLabel,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
+                    child: showRentedStatus
+                        ? Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.orange.shade200),
+                            ),
+                            child: Text(
+                              _loadingRentalStatus
+                                  ? 'Checking availability...'
+                                  : _rentedUntilLabel(),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.orange.shade900,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                        : ElevatedButton(
+                            onPressed: tool.available
+                                ? tool.isForRent
+                                    ? () {
+                                        HapticFeedback.mediumImpact();
+                                        showRentPeriodPopup(context, tool);
+                                      }
+                                    : _buyNow
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              disabledBackgroundColor: Colors.grey.shade300,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: Text(
+                              _isBuying
+                                  ? 'Buying...'
+                                  : tool.available
+                                      ? primaryLabel
+                                      : 'Unavailable',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
                   ),
                 ],
               ),

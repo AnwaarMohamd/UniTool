@@ -1,0 +1,72 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
+import 'package:unitool_app/features/my_tools/data/my_tools_repository.dart';
+
+abstract class MyToolsState {}
+
+class MyToolsInitial extends MyToolsState {}
+
+class MyToolsLoading extends MyToolsState {}
+
+class MyToolsLoaded extends MyToolsState {
+  MyToolsLoaded(this.tools);
+
+  final List<ToolModel> tools;
+}
+
+class MyToolsError extends MyToolsState {
+  MyToolsError(this.message);
+
+  final String message;
+}
+
+class MyToolsActionSuccess extends MyToolsState {
+  MyToolsActionSuccess(this.message, this.tools);
+
+  final String message;
+  final List<ToolModel> tools;
+}
+
+class MyToolsCubit extends Cubit<MyToolsState> {
+  MyToolsCubit(this._repository) : super(MyToolsInitial());
+
+  final MyToolsRepository _repository;
+
+  Future<void> loadTools() async {
+    if (isClosed) return;
+    emit(MyToolsLoading());
+    try {
+      final tools = await _repository.fetchMyTools();
+      if (isClosed) return;
+      emit(MyToolsLoaded(tools));
+    } catch (error) {
+      if (isClosed) return;
+      emit(MyToolsError(error.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  Future<void> toggleAvailability(ToolModel tool) async {
+    try {
+      await _repository.updateAvailability(
+        itemId: tool.id,
+        available: !tool.available,
+      );
+      await loadTools();
+    } catch (error) {
+      if (isClosed) return;
+      emit(MyToolsError(error.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  Future<void> deleteTool(String itemId) async {
+    try {
+      await _repository.deleteTool(itemId);
+      final tools = await _repository.fetchMyTools();
+      if (isClosed) return;
+      emit(MyToolsActionSuccess('Tool deleted successfully.', tools));
+    } catch (error) {
+      if (isClosed) return;
+      emit(MyToolsError(error.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+}

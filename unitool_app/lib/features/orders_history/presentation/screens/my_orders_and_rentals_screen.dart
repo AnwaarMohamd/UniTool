@@ -78,6 +78,45 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
     }
   }
 
+  Future<void> _returnItem(BuildContext context, OrderItemModel item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Return Item'),
+        content: Text(
+          'Return "${item.title}" now? It will become available for others to rent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Return Item'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await context.read<OrdersHistoryCubit>().returnRental(item.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Item returned successfully.')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      showErrorDialog(
+        context,
+        title: 'Return Failed',
+        message: error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
   Future<void> _rentAgain(BuildContext context, OrderItemModel item) async {
     try {
       showDialog<void>(
@@ -151,6 +190,7 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
                           items: state.rentedItems,
                           onItemTap: (item) => _openItemDetails(context, item),
                           onRentAgain: (item) => _rentAgain(context, item),
+                          onReturnItem: (item) => _returnItem(context, item),
                           emptyTitle: 'No rentals yet',
                           emptySubtitle:
                               'Your active and completed rentals will appear here after you rent an item.',
@@ -185,6 +225,7 @@ class _OrdersList extends StatelessWidget {
     required this.items,
     required this.onItemTap,
     required this.onRentAgain,
+    this.onReturnItem,
     required this.emptyTitle,
     required this.emptySubtitle,
     required this.emptyIcon,
@@ -193,6 +234,7 @@ class _OrdersList extends StatelessWidget {
   final List<OrderItemModel> items;
   final ValueChanged<OrderItemModel> onItemTap;
   final ValueChanged<OrderItemModel>? onRentAgain;
+  final ValueChanged<OrderItemModel>? onReturnItem;
   final String emptyTitle;
   final String emptySubtitle;
   final IconData emptyIcon;
@@ -218,6 +260,9 @@ class _OrdersList extends StatelessWidget {
           onRentAgain: onRentAgain == null
               ? null
               : () => onRentAgain!(items[index]),
+          onReturnItem: onReturnItem == null
+              ? null
+              : () => onReturnItem!(items[index]),
         ),
       ),
     );

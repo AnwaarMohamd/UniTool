@@ -10,50 +10,71 @@ class CustomBottomNavBar extends StatelessWidget {
   });
 
   final int currentIndex;
-  final Function(int) onTap;
+  final ValueChanged<int> onTap;
+
+  // القائمة الجديدة بالترتيب المطلوب
+  static const _items = [
+    _NavItem(
+      index: 0,
+      icon: Remix.home_5_line,
+      activeIcon: Remix.home_5_fill,
+      label: 'Home',
+    ),
+    _NavItem(
+      index: 1,
+      icon: Remix.receipt_line,
+      activeIcon: Remix.receipt_fill,
+      label: 'Orders',
+    ),
+    _NavItem(
+      index: 2,
+      icon: Remix.tools_line,
+      activeIcon: Remix.tools_fill,
+      label: 'My Tools',
+    ),
+    _NavItem(
+      index: 3,
+      icon: Remix.message_3_line,
+      activeIcon: Remix.message_3_fill,
+      label: 'Messages',
+    ),
+    _NavItem(
+      index: 4,
+      icon: Remix.user_6_line, // أيقونة البروفايل الجديدة
+      activeIcon: Remix.user_6_fill,
+      label: 'Profile',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: 16, right: 16, bottom: 24),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 22),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(36),
+        borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.12),
-            blurRadius: 30,
+            blurRadius: 28,
             spreadRadius: 1,
             offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildNavItem(
-            index: 0,
-            icon: Remix.home_5_line,
-            activeIcon: Remix.home_5_fill,
-          ),
-          _buildNavItem(
-            index: 1,
-            icon: Remix.receipt_line,
-            activeIcon: Remix.receipt_fill,
-          ),
-          const SizedBox(width: 48),
-          _buildNavItem(
-            index: 3,
-            icon: Remix.message_3_line,
-            activeIcon: Remix.message_3_fill,
-          ),
-          _buildNavItem(
-            index: 4,
-            icon: Remix.user_6_line,
-            activeIcon: Remix.user_6_fill,
-          ),
-        ],
+        children: _items
+            .map(
+              (item) => Expanded(
+                child: _buildNavItem(
+                  index: item.index,
+                  icon: item.icon,
+                  activeIcon: item.activeIcon,
+                ),
+              ),
+            )
+            .toList(growable: false),
       ),
     );
   }
@@ -62,7 +83,6 @@ class CustomBottomNavBar extends StatelessWidget {
     required int index,
     required IconData icon,
     required IconData activeIcon,
-    int badgeCount = 0,
   }) {
     final isSelected = currentIndex == index;
 
@@ -70,55 +90,44 @@ class CustomBottomNavBar extends StatelessWidget {
       onTap: () => onTap(index),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeInOut,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.12)
+              ? AppColors.primary.withValues(alpha: 0.1)
               : Colors.transparent,
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(24),
         ),
-        child: Stack(
-          clipBehavior: Clip.none,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedScale(
-              scale: isSelected ? 1.1 : 1.0,
+              scale: isSelected ? 1.08 : 1.0,
               duration: const Duration(milliseconds: 200),
               child: Icon(
                 isSelected ? activeIcon : icon,
                 color: isSelected ? AppColors.primary : Colors.grey.shade400,
-                size: 28,
+                size: 24,
               ),
             ),
-            if (badgeCount > 0)
-              Positioned(
-                right: -3,
-                top: -3,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: const BoxDecoration(
-                    color: Colors.redAccent,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    badgeCount > 9 ? '9+' : badgeCount.toString(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
     );
   }
+}
+
+class _NavItem {
+  const _NavItem({
+    required this.index,
+    required this.icon,
+    required this.activeIcon,
+    this.label,
+  });
+
+  final int index;
+  final IconData icon;
+  final IconData activeIcon;
+  final String? label;
 }

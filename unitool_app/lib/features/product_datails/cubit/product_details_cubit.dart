@@ -1,17 +1,18 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'product_details_state.dart';
 
 class ProductDetailsCubit extends Cubit<ProductDetailsState> {
   ProductDetailsCubit() : super(ProductDetailsInitial());
 
-  void startChatWithOwner({required String ownerId}) async {
+  void startChatWithOwner({required ToolModel tool}) async {
     if (isClosed) return;
     emit(ProductDetailsActionLoading());
     try {
-      // هنا نربط مع الـ Repository لإنشاء غرفة شات في Supabase
+      // الربط مع الـ Repository لإنشاء أو جلب الغرفة
       await Future.delayed(const Duration(milliseconds: 500)); // محاكاة الـ API
       if (isClosed) return;
-      emit(ProductDetailsChatReady("room_xyz_123"));
+      emit(ProductDetailsChatReady(roomId: "room_xyz_123", initialTool: tool));
     } catch (e) {
       if (isClosed) return;
       emit(ProductDetailsError(e.toString()));

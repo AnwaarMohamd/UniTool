@@ -39,4 +39,10 @@ class OrdersHistoryCubit extends Cubit<OrdersHistoryState> {
     await _repository.deleteRental(rentalId);
     await loadOrdersHistory();
   }
+
+  Future<void> returnRental(String rentalId) async {
+    if (isClosed) return;
+    await _repository.returnRental(rentalId);
+    await loadOrdersHistory();
+  }
 }

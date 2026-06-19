@@ -90,11 +90,13 @@ class TermsScreen extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.s24),
-            child: AppButton(
-              text: "I Agree",
-              onPressed: () => Navigator.pop(context),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.s24),
+              child: AppButton(
+                text: "I Agree",
+                onPressed: () => Navigator.pop(context),
+              ),
             ),
           ),
         ],

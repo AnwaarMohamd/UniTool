@@ -39,7 +39,7 @@ class RecommendedBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Recommended for you",
+                    "Ask Campus",
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -48,7 +48,7 @@ class RecommendedBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "Based on your $faculty courses",
+                    "Based on your $faculty , Ask what you want",
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 13,

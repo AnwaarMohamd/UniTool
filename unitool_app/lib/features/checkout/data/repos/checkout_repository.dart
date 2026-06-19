@@ -54,6 +54,11 @@ class CheckoutRepository {
         .single();
     final rentalId = rental['id'].toString();
 
+    await _supabaseClient
+        .from('items')
+        .update({'available': false})
+        .eq('id', tool.id);
+
     final conversationId = await _messagingRepository
         .getOrCreateConversationWith(
           otherUserId: tool.ownerId!,

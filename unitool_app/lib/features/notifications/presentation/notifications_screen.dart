@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 import '../../../core/theme/app_color.dart';
 import '../../messaging/data/messaging_repository.dart';
 import '../../messaging/presentation/chat_screen.dart';
+import '../../orders_history/data/repos/orders_history_repository.dart';
 import '../../orders_history/presentation/screens/my_orders_and_rentals_screen.dart';
 import '../data/notification_repository.dart';
 
@@ -21,6 +22,7 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final NotificationRepository _repository = NotificationRepository();
   final MessagingRepository _messagingRepository = MessagingRepository();
+  final OrdersHistoryRepository _ordersRepository = OrdersHistoryRepository();
   final Set<String> _readOverrides = {};
   final Set<String> _deletedOverrides = {};
   List<AppNotification> _latestNotifications = const [];
@@ -47,9 +49,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
               if (snapshot.connectionState == ConnectionState.waiting &&
                   _latestNotifications.isEmpty)
-                const SliverFillRemaining(child: _LoadingShimmer())
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _LoadingShimmer(),
+                )
               else if (snapshot.hasError)
                 SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Center(child: Text('Error: ${snapshot.error}')),
                 )
               else
@@ -147,10 +153,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
 
+    if (notification.itemId != null &&
+        notification.itemId!.isNotEmpty &&
+        (type.contains('item') ||
+            type.contains('listing') ||
+            type.contains('tool'))) {
+      await _openItemNotification(notification);
+      return;
+    }
+
     if (type.contains('rental') || type.contains('purchase')) {
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const MyOrdersAndRentalsScreen()),
+      );
+    }
+  }
+
+  Future<void> _openItemNotification(AppNotification notification) async {
+    try {
+      final tool = await _ordersRepository.fetchToolById(notification.itemId!);
+      if (!mounted) return;
+      await Navigator.pushNamed(context, '/productDetails', arguments: tool);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
       );
     }
   }
@@ -492,15 +524,19 @@ class _LoadingShimmer extends StatelessWidget {
     return Shimmer.fromColors(
       baseColor: Colors.grey.shade200,
       highlightColor: Colors.white,
-      child: ListView.builder(
+      child: Padding(
         padding: const EdgeInsets.all(20),
-        itemCount: 7,
-        itemBuilder: (_, __) => Container(
-          height: 95,
-          margin: const EdgeInsets.only(bottom: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(26),
+        child: Column(
+          children: List.generate(
+            7,
+            (_) => Container(
+              height: 95,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(26),
+              ),
+            ),
           ),
         ),
       ),

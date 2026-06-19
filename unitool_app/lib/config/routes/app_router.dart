@@ -1,6 +1,7 @@
 // config/routes/app_router.dart
 import 'package:flutter/material.dart';
 import 'package:unitool_app/config/routes/main_navigation_shell.dart';
+import 'package:unitool_app/features/chat/presentation/ui/ai_chat_page.dart';
 import 'package:unitool_app/core/services/auth_gate_screen.dart';
 import 'package:unitool_app/features/add_item/presentation/screens/add_item_master_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
@@ -9,7 +10,7 @@ import 'package:unitool_app/features/notifications/presentation/notifications_sc
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/product_datails/ui/product_details_screen.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
-import 'package:unitool_app/features/tools/presentation/screens/browse_all_tools_screen.dart';
+import 'package:unitool_app/features/discover/presentation/screens/browse_all_tools_screen.dart';
 import '../../features/login/ui/login_screen.dart';
 import '../../features/privacy_terms/presentation/screens/terms_screen.dart';
 import '../../features/privacy_terms/presentation/screens/privacy_screen.dart';
@@ -29,6 +30,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const PrivacyScreen());
       case '/addItem':
         return MaterialPageRoute(builder: (_) => const AddItemMasterScreen());
+      case '/aiChat':
+        return MaterialPageRoute(builder: (_) => const AiChatPage());
       case '/notifications':
         return MaterialPageRoute(builder: (_) => NotificationsScreen());
 

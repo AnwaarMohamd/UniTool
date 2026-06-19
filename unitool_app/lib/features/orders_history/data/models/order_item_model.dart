@@ -26,6 +26,22 @@ class OrderItemModel {
   final DateTime? rentalStartDate;
   final DateTime? rentalEndDate;
 
+  bool get isActiveRental {
+    if (transactionType != 'rent') return false;
+    final statusLower = status?.toLowerCase() ?? '';
+    const activeStatuses = {'active', 'confirmed', 'paid'};
+    if (!activeStatuses.contains(statusLower)) return false;
+    if (rentalEndDate == null) return true;
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    final endOnly = DateTime(
+      rentalEndDate!.year,
+      rentalEndDate!.month,
+      rentalEndDate!.day,
+    );
+    return !endOnly.isBefore(todayOnly);
+  }
+
   factory OrderItemModel.fromRental(
     Map<String, dynamic> rental,
     Map<String, dynamic>? item,

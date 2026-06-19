@@ -156,6 +156,34 @@ class ProfileScreen extends StatelessWidget {
                                     title: 'Logout',
                                     iconColor: Colors.red,
                                     onTap: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          title: const Text('Sign Out'),
+                                          content: const Text(
+                                            'Are you sure you want to sign out?',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: const Text('Sign Out'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed != true || !context.mounted) {
+                                        return;
+                                      }
                                       try {
                                         await context
                                             .read<ProfileCubit>()

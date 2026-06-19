@@ -93,6 +93,18 @@ class OrdersHistoryRepository {
         .or('borrower_id.eq.${user.id},renter_id.eq.${user.id}');
   }
 
+  Future<void> returnRental(String rentalId) async {
+    final user = _supabaseClient.auth.currentUser;
+    if (user == null) {
+      throw Exception('You must be signed in to return this item.');
+    }
+    if (rentalId.isEmpty) {
+      throw Exception('This rental is missing its reference.');
+    }
+
+    await _supabaseClient.rpc('return_rental', params: {'p_rental_id': rentalId});
+  }
+
   Future<List<Map<String, dynamic>>> _fetchRentals(String userId) async {
     final response = await _supabaseClient
         .from('rentals')

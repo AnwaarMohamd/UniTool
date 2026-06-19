@@ -4,13 +4,16 @@ import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/di/dependency_injection.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
+import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import '../cubit/add_item_cubit.dart';
 import 'step1_basic_info_screen.dart';
 import 'step2_pricing_screen.dart';
 import 'step3_location_screen.dart';
 
 class AddItemMasterScreen extends StatefulWidget {
-  const AddItemMasterScreen({super.key});
+  const AddItemMasterScreen({super.key, this.editTool});
+
+  final ToolModel? editTool;
 
   @override
   State<AddItemMasterScreen> createState() => _AddItemMasterScreenState();
@@ -21,6 +24,15 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
   String? _selectedListingType;
 
   @override
+  void initState() {
+    super.initState();
+    final tool = widget.editTool;
+    if (tool != null) {
+      _selectedListingType = tool.isForRent ? 'rent' : 'sale';
+    }
+  }
+
+  @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
@@ -29,8 +41,33 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) =>
-          AddItemCubit(repository: DependencyInjection.addItemRepository),
+      create: (_) {
+        final cubit = AddItemCubit(
+          repository: DependencyInjection.addItemRepository,
+          editingItemId: widget.editTool?.id,
+        );
+        final tool = widget.editTool;
+        if (tool != null) {
+          cubit.loadFromTool(
+            itemId: tool.id,
+            title: tool.title,
+            category: tool.category,
+            description: tool.description,
+            condition: tool.condition,
+            price: tool.price,
+            deposit: tool.deposit,
+            rentalPeriod: tool.rentalPeriod,
+            listingType: tool.listingType,
+            availabilityDate: tool.availabilityDate,
+            location: tool.location,
+            imageUrls: tool.imagePaths.isNotEmpty
+                ? tool.imagePaths
+                : [tool.imageUrl],
+          );
+          cubit.setListingType(tool.listingType);
+        }
+        return cubit;
+      },
       child: Builder(
         builder: (context) {
           return Scaffold(
@@ -59,18 +96,20 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                   );
                 },
               ),
-              title: const Column(
+              title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'List a New Item',
-                    style: TextStyle(
+                    widget.editTool == null
+                        ? 'List a New Item'
+                        : 'Edit Item',
+                    style: const TextStyle(
                       color: Color(0xFF135A5B),
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
                     ),
                   ),
-                  Text(
+                  const Text(
                     'UniTool Student Marketplace',
                     style: TextStyle(color: Colors.grey, fontSize: 11),
                   ),
@@ -95,11 +134,14 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                       } else if (state is AddItemSuccess) {
                         showSuccessDialog(
                           context,
-                          title: 'Item Listed Successfully!',
-                          message:
-                              'Your item has been listed on UniTool. You can view it in your profile.',
+                          title: widget.editTool == null
+                              ? 'Item Listed Successfully!'
+                              : 'Item Updated Successfully!',
+                          message: widget.editTool == null
+                              ? 'Your item has been listed on UniTool. You can view it in My Tools.'
+                              : 'Your item changes have been saved.',
                           buttonText: 'Continue',
-                          onPressed: () => Navigator.pushReplacementNamed(context, '/home'),
+                          onPressed: () => Navigator.pop(context),
                         );
                       } else if (state is AddItemError) {
                         showErrorDialog(

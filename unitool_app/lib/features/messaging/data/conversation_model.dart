@@ -56,6 +56,8 @@ class ChatMessage {
     required this.content,
     required this.status,
     required this.createdAt,
+    this.attachmentUrl,
+    this.attachmentType,
   });
 
   final String id;
@@ -64,6 +66,20 @@ class ChatMessage {
   final String content;
   final String status;
   final DateTime createdAt;
+  final String? attachmentUrl;
+  final String? attachmentType;
+
+  bool get hasAttachment =>
+      attachmentUrl != null && attachmentUrl!.trim().isNotEmpty;
+
+  bool get isImageAttachment {
+    final type = attachmentType?.toLowerCase() ?? '';
+    return type.startsWith('image') ||
+        attachmentUrl!.toLowerCase().contains('.png') ||
+        attachmentUrl!.toLowerCase().contains('.jpg') ||
+        attachmentUrl!.toLowerCase().contains('.jpeg') ||
+        attachmentUrl!.toLowerCase().contains('.webp');
+  }
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     return ChatMessage(
@@ -75,6 +91,8 @@ class ChatMessage {
       createdAt:
           DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
           DateTime.now(),
+      attachmentUrl: json['attachment_url']?.toString(),
+      attachmentType: json['attachment_type']?.toString(),
     );
   }
 }

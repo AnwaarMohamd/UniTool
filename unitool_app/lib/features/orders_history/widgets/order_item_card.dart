@@ -11,11 +11,13 @@ class OrderItemCard extends StatelessWidget {
     required this.item,
     this.onTap,
     this.onRentAgain,
+    this.onReturnItem,
   });
 
   final OrderItemModel item;
   final VoidCallback? onTap;
   final VoidCallback? onRentAgain;
+  final VoidCallback? onReturnItem;
 
   @override
   Widget build(BuildContext context) {
@@ -125,43 +127,68 @@ class OrderItemCard extends StatelessWidget {
                   item.rentalStartDate != null &&
                   item.rentalEndDate != null)
                 _RentalTimeline(item: item, accent: accent),
-              if (isRent && onRentAgain != null)
+              if (isRent && (onRentAgain != null || onReturnItem != null))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: Row(
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: onTap,
-                          icon: const Icon(Remix.eye_line, size: 17),
-                          label: const Text('View item'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.secondary,
-                            side: BorderSide(
-                              color: AppColors.secondary.withValues(alpha: 0.18),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: onRentAgain,
-                          icon: const Icon(Remix.restart_line, size: 17),
-                          label: const Text('Rent again'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                      if (item.isActiveRental && onReturnItem != null)
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: onReturnItem,
+                            icon: const Icon(Remix.arrow_go_back_line, size: 17),
+                            label: const Text('Return Item'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.success,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      if (item.isActiveRental && onReturnItem != null)
+                        const SizedBox(height: 10),
+                      if (onRentAgain != null)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: onTap,
+                                icon: const Icon(Remix.eye_line, size: 17),
+                                label: const Text('View item'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.secondary,
+                                  side: BorderSide(
+                                    color: AppColors.secondary
+                                        .withValues(alpha: 0.18),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: onRentAgain,
+                                icon: const Icon(Remix.restart_line, size: 17),
+                                label: const Text('Rent again'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

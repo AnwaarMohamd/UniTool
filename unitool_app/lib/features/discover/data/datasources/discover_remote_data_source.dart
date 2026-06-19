@@ -12,7 +12,7 @@ abstract class DiscoverRemoteDataSource {
 
 class DiscoverRemoteDataSourceImpl implements DiscoverRemoteDataSource {
   DiscoverRemoteDataSourceImpl({required SupabaseClient supabase})
-    : _supabase = supabase;
+      : _supabase = supabase;
 
   final SupabaseClient _supabase;
 
@@ -22,34 +22,74 @@ class DiscoverRemoteDataSourceImpl implements DiscoverRemoteDataSource {
     required int page,
     required int pageSize,
   }) async {
+    // Release expired rentals first
+    try {
+      // Maintenance task: ensure expired rentals are cleared. 
+      // If this RPC is missing or fails, it shouldn't stop the user from browsing.
+      await _supabase.rpc('release_expired_rental_items');
+    } catch (e) {
+      // Log maintenance failure silently or as a warning
+    }
+
     final start = page * pageSize;
     final end = start + pageSize - 1;
 
-    var query = _supabase
-        .from('items')
-        .select(
-          '*, owner:profiles!owner_id(id, full_name, university, faculty, avatar_url)',
+    // Use !inner join for owner profiles. This allows us to filter items 
+    // based on owner attributes (like faculty) at the database level.
+    var query = _supabase.from('items').select(
+          '*, owner:profiles!owner_id!inner(id, full_name, university, faculty, avatar_url)',
         );
 
+    // ====================== Search ======================
     if (filters.searchQuery.trim().isNotEmpty) {
       final escapedSearch = filters.searchQuery.trim().replaceAll(',', ' ');
       query = query.or(
-        'title.ilike.%$escapedSearch%,description.ilike.%$escapedSearch%,category.ilike.%$escapedSearch%',
+        'title.ilike.%$escapedSearch%,'
+        'description.ilike.%$escapedSearch%,'
+        'category.ilike.%$escapedSearch%',
       );
     }
 
-    if (filters.category != null) {
-      query = query.eq('category', filters.category!);
+    // ====================== Filters ======================
+    if (filters.categories.isNotEmpty) {
+      query = query.inFilter('category', filters.categories.toList());
     }
-    if (filters.rentalPeriod != null) {
-      query = query.eq('rental_period', filters.rentalPeriod!);
+
+    if (filters.conditions.isNotEmpty) {
+      query = query.inFilter('condition', filters.conditions.toList());
     }
-    if (filters.listingType != null) {
-      query = query.eq('listing_type', filters.listingType!);
+
+    if (filters.rentalPeriods.isNotEmpty) {
+      query = query.inFilter('rental_period', filters.rentalPeriods.toList());
     }
-    if (filters.faculty != null) {
-      query = query.eq('owner.faculty', filters.faculty!);
+
+    if (filters.listingTypes.isNotEmpty) {
+      final normalized = filters.listingTypes
+          .map((type) => type.toLowerCase())
+          .toList(growable: false);
+      query = query.inFilter('listing_type', normalized);
     }
+
+    if (filters.faculties.isNotEmpty) {
+      query = query.inFilter('owner.faculty', filters.faculties.toList());
+    }
+
+    // ====================== Status / Available ======================
+    if (filters.statuses.isNotEmpty) {
+      final wantsAvailable = filters.statuses.contains('Available');
+      final wantsUnavailable = filters.statuses.contains('Unavailable');
+
+      if (wantsAvailable && wantsUnavailable) {
+        // Show both
+      } else if (wantsAvailable) {
+        query = query.eq('available', true);
+      } else if (wantsUnavailable) {
+        query = query.eq('available', false);
+      }
+    }
+    // لو مفيش فلتر statuses → نجيب الكل (مهم جداً لـ "All Products")
+
+    // ====================== Other Filters ======================
     if (filters.minRentalDuration != null) {
       query = query.gte('rental_duration_min', filters.minRentalDuration!);
     }
@@ -62,11 +102,13 @@ class DiscoverRemoteDataSourceImpl implements DiscoverRemoteDataSource {
     if (filters.maxPrice != null) {
       query = query.lte('price', filters.maxPrice!);
     }
+
     if (filters.availableNow) {
       final today = DateTime.now().toIso8601String().split('T').first;
       query = query.eq('available', true).lte('availability_date', today);
     }
 
+    // ====================== Final Query ======================
     final response = await query
         .order('created_at', ascending: false)
         .range(start, end);

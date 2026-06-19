@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon/remixicon.dart';
 
+import 'package:unitool_app/core/constants/item_categories.dart';
 import '../cubit/add_item_cubit.dart';
 
 class Step1BasicInfoScreen extends StatefulWidget {
@@ -17,22 +18,7 @@ class Step1BasicInfoScreen extends StatefulWidget {
 }
 
 class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
-  static const List<String> _categoryOptions = [
-    'Calculators',
-    'Books & Textbooks',
-    'Electronics & Gadgets',
-    'Lab Equipment',
-    'Engineering Tools',
-    'Art Supplies',
-    'Photography Equipment',
-    'Sports Equipment',
-    'Musical Instruments',
-    'Power Tools',
-    'Mobile Accessories',
-    'Printers & Scanners',
-    'Gaming Consoles',
-    'Other',
-  ];
+  static final List<String> _categoryOptions = ItemCategories.all;
 
   final _formKey = GlobalKey<FormState>();
   final ImagePicker _picker = ImagePicker();
@@ -63,8 +49,8 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
   }
 
   Future<void> _pickImages() async {
-    final currentImages = widget.cubit.itemData.images;
-    final remainingSlots = 5 - currentImages.length;
+    final totalImages = widget.cubit.totalImageCount;
+    final remainingSlots = 5 - totalImages;
     if (remainingSlots <= 0) {
       setState(() => _imageError = 'You can upload up to 5 images.');
       return;
@@ -78,7 +64,10 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
         .map((image) => File(image.path))
         .toList();
 
-    widget.cubit.setImages([...currentImages, ...selectedFiles]);
+    widget.cubit.setImages([
+      ...widget.cubit.itemData.images,
+      ...selectedFiles,
+    ]);
     setState(() {
       _imageError = pickedImages.length > remainingSlots
           ? 'Only $remainingSlots more image(s) were added.'
@@ -87,7 +76,7 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
   }
 
   bool _validateImages() {
-    final imageCount = widget.cubit.itemData.images.length;
+    final imageCount = widget.cubit.totalImageCount;
     if (imageCount == 0) {
       setState(() => _imageError = 'Add at least one image.');
       return false;
@@ -156,11 +145,18 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
             const SizedBox(height: 8),
             _ImagePickerPanel(
               images: widget.cubit.itemData.images,
+              existingImageUrls: widget.cubit.itemData.existingImageUrls,
               onPickImages: isLoading ? null : _pickImages,
               onRemoveImage: isLoading
                   ? null
                   : (index) {
                       widget.cubit.removeImageAt(index);
+                      _validateImages();
+                    },
+              onRemoveExistingImage: isLoading
+                  ? null
+                  : (index) {
+                      widget.cubit.removeExistingImageAt(index);
                       _validateImages();
                     },
             ),
@@ -387,13 +383,19 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
 class _ImagePickerPanel extends StatelessWidget {
   const _ImagePickerPanel({
     required this.images,
+    required this.existingImageUrls,
     required this.onPickImages,
     required this.onRemoveImage,
+    required this.onRemoveExistingImage,
   });
 
   final List<File> images;
+  final List<String> existingImageUrls;
   final VoidCallback? onPickImages;
   final ValueChanged<int>? onRemoveImage;
+  final ValueChanged<int>? onRemoveExistingImage;
+
+  int get _totalCount => images.length + existingImageUrls.length;
 
   @override
   Widget build(BuildContext context) {
@@ -409,7 +411,7 @@ class _ImagePickerPanel extends StatelessWidget {
       ),
       child: Column(
         children: [
-          if (images.isEmpty)
+          if (_totalCount == 0)
             InkWell(
               onTap: onPickImages,
               borderRadius: BorderRadius.circular(12),
@@ -444,14 +446,14 @@ class _ImagePickerPanel extends StatelessWidget {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: images.length + (images.length < 5 ? 1 : 0),
+              itemCount: _totalCount + (_totalCount < 5 ? 1 : 0),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
               ),
               itemBuilder: (context, index) {
-                if (index == images.length) {
+                if (index == _totalCount) {
                   return InkWell(
                     onTap: onPickImages,
                     borderRadius: BorderRadius.circular(12),
@@ -468,19 +470,38 @@ class _ImagePickerPanel extends StatelessWidget {
                   );
                 }
 
+                final isExisting = index < existingImageUrls.length;
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.file(images[index], fit: BoxFit.cover),
+                      isExisting
+                          ? Image.network(
+                              existingImageUrls[index],
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                color: const Color(0xFFF4F8F8),
+                                child: const Icon(Remix.image_line),
+                              ),
+                            )
+                          : Image.file(
+                              images[index - existingImageUrls.length],
+                              fit: BoxFit.cover,
+                            ),
                       Positioned(
                         top: 4,
                         right: 4,
                         child: InkWell(
-                          onTap: onRemoveImage == null
-                              ? null
-                              : () => onRemoveImage!(index),
+                          onTap: isExisting
+                              ? onRemoveExistingImage == null
+                                  ? null
+                                  : () => onRemoveExistingImage!(index)
+                              : onRemoveImage == null
+                                  ? null
+                                  : () => onRemoveImage!(
+                                      index - existingImageUrls.length,
+                                    ),
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(

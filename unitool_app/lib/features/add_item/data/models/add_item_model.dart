@@ -2,6 +2,7 @@ import 'dart:io';
 
 class AddItemModel {
   AddItemModel({
+    this.existingImageUrls = const [],
     this.images = const [],
     this.title = '',
     this.category = 'Calculators',
@@ -15,6 +16,7 @@ class AddItemModel {
     this.listingType = 'rent',
   });
 
+  List<String> existingImageUrls;
   List<File> images;
   String title;
   String category;
@@ -32,9 +34,10 @@ class AddItemModel {
 
   Map<String, Object?> toSupabaseJson(
     String ownerId,
-    List<String> uploadedImagePaths,
-  ) {
-    return {
+    List<String> uploadedImagePaths, {
+    bool includeAvailability = true,
+  }) {
+    final payload = {
       'owner_id': ownerId,
       'title': title.trim(),
       'description': description.trim(),
@@ -46,8 +49,11 @@ class AddItemModel {
       'availability_date': availabilityDate?.toIso8601String().split('T').first,
       'location': location.trim(),
       'deposit': isForRent ? deposit : null,
-      'image_paths': uploadedImagePaths,
-      'available': true,
+      'image_paths': [...existingImageUrls, ...uploadedImagePaths],
     };
+    if (includeAvailability) {
+      payload['available'] = true;
+    }
+    return payload;
   }
 }

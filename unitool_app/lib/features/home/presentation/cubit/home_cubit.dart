@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:unitool_app/core/constants/item_categories.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
 
@@ -10,12 +11,13 @@ class HomeCubit extends Cubit<HomeState> {
   final HomeRepository _repository;
   List<ToolModel> _cachedTools = [];
   String _userFaculty = 'Engineering';
+  Set<String> _selectedCategories = {};
+  Set<String> _selectedConditions = {};
+  Set<String> _selectedListingTypes = {};
+  Set<String> _selectedStatuses = {};
+  String _searchQuery = '';
 
-  List<String> getCategories() {
-    final categories =
-        _cachedTools.map((tool) => tool.category).toSet().toList()..sort();
-    return ['All', ...categories];
-  }
+  List<String> getCategories() => ['All', ...ItemCategories.all];
 
   Future<void> loadHomeContent() async {
     if (isClosed) return;
@@ -28,44 +30,105 @@ class HomeCubit extends Cubit<HomeState> {
       _cachedTools = await _repository.fetchHomeTools();
       if (isClosed) return;
 
-      emit(
-        HomeLoaded(
-          allTools: _cachedTools,
-          filteredTools: _cachedTools,
-          rentalTools: _cachedTools.where((tool) => tool.isForRent).toList(),
-          saleTools: _cachedTools.where((tool) => tool.isForSale).toList(),
-          selectedCategory: 'All',
-          userFaculty: _userFaculty,
-          searchQuery: '',
-          categories: getCategories(),
-        ),
-      );
+      _emitFilteredState();
     } catch (error) {
       if (isClosed) return;
       emit(HomeError(error.toString()));
     }
   }
 
-  void updateFilters({String? category, String? searchTxt}) {
-    final currentState = state;
-    if (currentState is! HomeLoaded) return;
+  void updateFilters({
+    String? searchTxt,
+    Set<String>? categories,
+    Set<String>? conditions,
+    Set<String>? listingTypes,
+    Set<String>? statuses,
+  }) {
+    if (searchTxt != null) _searchQuery = searchTxt;
+    if (categories != null) _selectedCategories = categories;
+    if (conditions != null) _selectedConditions = conditions;
+    if (listingTypes != null) _selectedListingTypes = listingTypes;
+    if (statuses != null) _selectedStatuses = statuses;
+    _emitFilteredState();
+  }
 
-    final targetCategory = category ?? currentState.selectedCategory;
-    final targetSearch = searchTxt ?? currentState.searchQuery;
+  void toggleCategory(String category) {
+    if (category == 'All') {
+      _selectedCategories = {};
+    } else {
+      final updated = Set<String>.from(_selectedCategories);
+      if (updated.contains(category)) {
+        updated.remove(category);
+      } else {
+        updated.add(category);
+      }
+      _selectedCategories = updated;
+    }
+    _emitFilteredState();
+  }
+
+  void clearFilters() {
+    _searchQuery = '';
+    _selectedCategories = {};
+    _selectedConditions = {};
+    _selectedListingTypes = {};
+    _selectedStatuses = {};
+    _emitFilteredState();
+  }
+
+  void _emitFilteredState() {
+    if (isClosed) return;
 
     var filtered = _cachedTools;
 
-    if (targetCategory != 'All') {
+    if (_selectedCategories.isNotEmpty) {
       filtered = filtered
           .where(
-            (tool) =>
-                tool.category.toLowerCase() == targetCategory.toLowerCase(),
+            (tool) => _selectedCategories.any(
+              (category) =>
+                  tool.category.toLowerCase() == category.toLowerCase(),
+            ),
           )
           .toList();
     }
 
-    if (targetSearch.isNotEmpty) {
-      final query = targetSearch.toLowerCase();
+    if (_selectedConditions.isNotEmpty) {
+      filtered = filtered
+          .where(
+            (tool) => _selectedConditions.any(
+              (condition) =>
+                  tool.condition.toLowerCase() == condition.toLowerCase(),
+            ),
+          )
+          .toList();
+    }
+
+    if (_selectedListingTypes.isNotEmpty) {
+      filtered = filtered.where((tool) {
+        if (_selectedListingTypes.contains('Rent') && tool.isForRent) {
+          return true;
+        }
+        if (_selectedListingTypes.contains('Sale') && tool.isForSale) {
+          return true;
+        }
+        return false;
+      }).toList();
+    }
+
+    if (_selectedStatuses.isNotEmpty) {
+      filtered = filtered.where((tool) {
+        if (_selectedStatuses.contains('Available') && tool.available) {
+          return true;
+        }
+        if (_selectedStatuses.contains('Unavailable') && !tool.available) {
+          return true;
+        }
+        return false;
+      }).toList();
+    }
+
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
       filtered = filtered
           .where(
             (tool) =>
@@ -75,14 +138,19 @@ class HomeCubit extends Cubit<HomeState> {
           .toList();
     }
 
-    if (isClosed) return;
     emit(
-      currentState.copyWith(
+      HomeLoaded(
+        allTools: _cachedTools,
         filteredTools: filtered,
         rentalTools: filtered.where((tool) => tool.isForRent).toList(),
         saleTools: filtered.where((tool) => tool.isForSale).toList(),
-        selectedCategory: targetCategory,
-        searchQuery: targetSearch,
+        selectedCategories: Set<String>.from(_selectedCategories),
+        selectedConditions: Set<String>.from(_selectedConditions),
+        selectedListingTypes: Set<String>.from(_selectedListingTypes),
+        selectedStatuses: Set<String>.from(_selectedStatuses),
+        userFaculty: _userFaculty,
+        searchQuery: _searchQuery,
+        categories: getCategories(),
       ),
     );
   }

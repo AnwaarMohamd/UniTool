@@ -1,10 +1,12 @@
 class DiscoverFilters {
   const DiscoverFilters({
     this.searchQuery = '',
-    this.category,
-    this.faculty,
-    this.rentalPeriod,
-    this.listingType,
+    this.categories = const {},
+    this.conditions = const {},
+    this.faculties = const {},
+    this.rentalPeriods = const {},
+    this.listingTypes = const {},
+    this.statuses = const {},
     this.minRentalDuration,
     this.maxRentalDuration,
     this.minPrice,
@@ -13,10 +15,12 @@ class DiscoverFilters {
   });
 
   final String searchQuery;
-  final String? category;
-  final String? faculty;
-  final String? rentalPeriod;
-  final String? listingType;
+  final Set<String> categories;
+  final Set<String> conditions;
+  final Set<String> faculties;
+  final Set<String> rentalPeriods;
+  final Set<String> listingTypes;
+  final Set<String> statuses;
   final int? minRentalDuration;
   final int? maxRentalDuration;
   final double? minPrice;
@@ -25,10 +29,12 @@ class DiscoverFilters {
 
   bool get hasActiveFilters {
     return searchQuery.trim().isNotEmpty ||
-        category != null ||
-        faculty != null ||
-        rentalPeriod != null ||
-        listingType != null ||
+        categories.isNotEmpty ||
+        conditions.isNotEmpty ||
+        faculties.isNotEmpty ||
+        rentalPeriods.isNotEmpty ||
+        listingTypes.isNotEmpty ||
+        statuses.isNotEmpty ||
         minRentalDuration != null ||
         maxRentalDuration != null ||
         minPrice != null ||
@@ -38,19 +44,17 @@ class DiscoverFilters {
 
   DiscoverFilters copyWith({
     String? searchQuery,
-    String? category,
-    String? faculty,
-    String? rentalPeriod,
-    String? listingType,
+    Set<String>? categories,
+    Set<String>? conditions,
+    Set<String>? faculties,
+    Set<String>? rentalPeriods,
+    Set<String>? listingTypes,
+    Set<String>? statuses,
     int? minRentalDuration,
     int? maxRentalDuration,
     double? minPrice,
     double? maxPrice,
     bool? availableNow,
-    bool clearCategory = false,
-    bool clearFaculty = false,
-    bool clearRentalPeriod = false,
-    bool clearListingType = false,
     bool clearMinRentalDuration = false,
     bool clearMaxRentalDuration = false,
     bool clearMinPrice = false,
@@ -58,12 +62,12 @@ class DiscoverFilters {
   }) {
     return DiscoverFilters(
       searchQuery: searchQuery ?? this.searchQuery,
-      category: clearCategory ? null : category ?? this.category,
-      faculty: clearFaculty ? null : faculty ?? this.faculty,
-      rentalPeriod: clearRentalPeriod
-          ? null
-          : rentalPeriod ?? this.rentalPeriod,
-      listingType: clearListingType ? null : listingType ?? this.listingType,
+      categories: categories ?? this.categories,
+      conditions: conditions ?? this.conditions,
+      faculties: faculties ?? this.faculties,
+      rentalPeriods: rentalPeriods ?? this.rentalPeriods,
+      listingTypes: listingTypes ?? this.listingTypes,
+      statuses: statuses ?? this.statuses,
       minRentalDuration: clearMinRentalDuration
           ? null
           : minRentalDuration ?? this.minRentalDuration,

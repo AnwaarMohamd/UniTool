@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -115,18 +116,24 @@ class MessagingRepository {
   Future<void> sendMessage({
     required String conversationId,
     required String content,
+    String? attachmentUrl,
+    String? attachmentType,
   }) async {
     final senderId = currentUserId;
     final trimmed = content.trim();
     if (senderId == null) {
       throw Exception('You must be signed in to send messages.');
     }
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty && (attachmentUrl == null || attachmentUrl.isEmpty)) {
+      return;
+    }
 
     await _supabase.from('messages').insert({
       'conversation_id': conversationId,
       'sender_id': senderId,
-      'content': trimmed,
+      'content': trimmed.isEmpty ? (attachmentType == 'image' ? '📷 Photo' : '📎 File') : trimmed,
+      'attachment_url': attachmentUrl,
+      'attachment_type': attachmentType,
       'status': 'sent',
     });
     await _supabase
@@ -136,14 +143,45 @@ class MessagingRepository {
 
     final otherUserId = await _otherParticipantId(conversationId, senderId);
     if (otherUserId != null) {
+      final preview = attachmentUrl != null
+          ? 'Sent an attachment'
+          : 'New message: $trimmed';
       await _notificationRepository.createNotification(
         userId: otherUserId,
         type: 'new_message',
-        content: 'New message: $trimmed',
+        content: preview,
         actorId: senderId,
         conversationId: conversationId,
       );
     }
+  }
+
+  Future<String> uploadChatAttachment({
+    required String conversationId,
+    required File file,
+    required String attachmentType,
+  }) async {
+    final senderId = currentUserId;
+    if (senderId == null) {
+      throw Exception('You must be signed in to send attachments.');
+    }
+
+    final storage = _supabase.storage.from('chat-attachments');
+    final fileName = file.path.split(RegExp(r'[\\/]')).last;
+    final sanitized = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path =
+        '$senderId/$conversationId/${DateTime.now().microsecondsSinceEpoch}_$sanitized';
+
+    await storage.upload(
+      path,
+      file,
+      fileOptions: FileOptions(
+        upsert: false,
+        contentType: attachmentType,
+      ),
+    );
+
+    return storage.getPublicUrl(path);
   }
 
   Future<void> markConversationRead(String conversationId) async {

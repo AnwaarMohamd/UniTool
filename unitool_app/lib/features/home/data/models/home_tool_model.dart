@@ -7,6 +7,7 @@ class ToolModel {
     required this.rentalPeriod,
     required this.condition,
     required this.imageUrl,
+    this.imagePaths = const [],
     required this.category,
     required this.location,
     required this.available,
@@ -28,6 +29,7 @@ class ToolModel {
   final String rentalPeriod;
   final String condition;
   final String imageUrl;
+  final List<String> imagePaths;
   final String category;
   final String location;
   final bool available;
@@ -44,8 +46,11 @@ class ToolModel {
   factory ToolModel.fromSupabase(Map<String, dynamic> json) {
     String fetchedImageUrl = 'https://placehold.co/600x400/png';
     final imagePaths = json['image_paths'];
-    if (imagePaths is List && imagePaths.isNotEmpty) {
-      fetchedImageUrl = imagePaths.first.toString();
+    final parsedImagePaths = imagePaths is List
+        ? imagePaths.map((path) => path.toString()).toList(growable: false)
+        : const <String>[];
+    if (parsedImagePaths.isNotEmpty) {
+      fetchedImageUrl = parsedImagePaths.first;
     }
 
     final ownerMap = json['owner'] as Map<String, dynamic>? ?? {};
@@ -70,6 +75,7 @@ class ToolModel {
           ? null
           : DateTime.tryParse(rawAvailabilityDate)?.toLocal(),
       imageUrl: fetchedImageUrl,
+      imagePaths: parsedImagePaths,
       ownerId: json['owner_id']?.toString() ?? ownerMap['id']?.toString(),
       ownerName: ownerMap['full_name']?.toString() ?? 'Unknown Student',
       ownerUniversity:

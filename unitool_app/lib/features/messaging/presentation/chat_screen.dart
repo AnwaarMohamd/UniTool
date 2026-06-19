@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon/remixicon.dart';
 
@@ -34,6 +38,9 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _repository.markConversationRead(widget.conversationId);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToBottom(force: true);
+    });
   }
 
   @override
@@ -64,25 +71,98 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _sendAttachment(File file, String attachmentType) async {
+    if (_isSending) return;
+    setState(() => _isSending = true);
+    try {
+      final url = await _repository.uploadChatAttachment(
+        conversationId: widget.conversationId,
+        file: file,
+        attachmentType: attachmentType,
+      );
+      await _repository.sendMessage(
+        conversationId: widget.conversationId,
+        content: _messageController.text.trim(),
+        attachmentUrl: url,
+        attachmentType: attachmentType,
+      );
+      _messageController.clear();
+      _scrollToBottom(force: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source, imageQuality: 82);
+    if (picked == null) return;
+    await _sendAttachment(File(picked.path), 'image/jpeg');
+  }
+
+  Future<void> _pickFile() async {
+    final result = await FilePicker.platform.pickFiles(withReadStream: false);
+    if (result == null || result.files.isEmpty) return;
+    final path = result.files.single.path;
+    if (path == null) return;
+    final mime = result.files.single.extension == 'pdf'
+        ? 'application/pdf'
+        : 'application/octet-stream';
+    await _sendAttachment(File(path), mime);
+  }
+
+  void _showAttachmentOptions() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Remix.image_line),
+              title: const Text('Photo from gallery'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Remix.camera_line),
+              title: const Text('Take photo'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImage(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Remix.file_line),
+              title: const Text('File attachment'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickFile();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _scrollToBottom({bool force = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       final target = _scrollController.position.maxScrollExtent;
-      if (force) {
+      if (force || target > 0) {
         _scrollController.animateTo(
           target,
           duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-        );
-        return;
-      }
-
-      final distanceFromBottom =
-          target - _scrollController.position.pixels;
-      if (distanceFromBottom < 180) {
-        _scrollController.animateTo(
-          target,
-          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
         );
       }
@@ -102,8 +182,11 @@ class _ChatScreenState extends State<ChatScreen> {
             child: StreamBuilder<List<ChatMessage>>(
               stream: _repository.watchMessages(widget.conversationId),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !(snapshot.hasData && snapshot.data!.isNotEmpty)) {
+                  return const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  );
                 }
                 if (snapshot.hasError) {
                   return _ChatState(
@@ -118,9 +201,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 );
                 _markIncomingMessagesRead(messages, currentUserId);
                 if (messages.length != _lastMessageCount) {
-                  final wasInitialLoad = _lastMessageCount == 0;
                   _lastMessageCount = messages.length;
-                  _scrollToBottom(force: wasInitialLoad);
+                  _scrollToBottom(force: true);
                 }
                 if (messages.isEmpty) {
                   return const _ChatState(
@@ -183,6 +265,7 @@ class _ChatScreenState extends State<ChatScreen> {
             controller: _messageController,
             isSending: _isSending,
             onSend: _send,
+            onAttachmentPressed: _showAttachmentOptions,
           ),
         ],
       ),
@@ -432,21 +515,71 @@ class _MessageBubble extends StatelessWidget {
               isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              message.content,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 14.5,
-                height: 1.34,
-                fontWeight: FontWeight.w500,
+            if (message.hasAttachment && message.isImageAttachment)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  message.attachmentUrl!,
+                  width: 220,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 220,
+                    height: 120,
+                    color: Colors.black12,
+                    child: const Icon(Remix.image_line),
+                  ),
+                ),
+              )
+            else if (message.hasAttachment)
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isMine
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : const Color(0xFFF4F8F8),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Remix.file_line,
+                      color: isMine ? Colors.white : AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Attachment',
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            if (message.content.isNotEmpty &&
+                !message.content.startsWith('📷') &&
+                !message.content.startsWith('📎'))
+              Padding(
+                padding: EdgeInsets.only(top: message.hasAttachment ? 8 : 0),
+                child: Text(
+                  message.content,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14.5,
+                    height: 1.34,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
             const SizedBox(height: 6),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                    DateFormat('h:mm a').format(message.createdAt),
+                  DateFormat('h:mm a').format(message.createdAt),
                   style: TextStyle(
                     fontSize: 10.5,
                     color: isMine ? Colors.white70 : Colors.grey.shade500,
@@ -472,19 +605,37 @@ class _MessageBubble extends StatelessWidget {
       ),
     );
   }
-
 }
 
-class _MessageComposer extends StatelessWidget {
+class _MessageComposer extends StatefulWidget {
   const _MessageComposer({
     required this.controller,
     required this.isSending,
     required this.onSend,
+    required this.onAttachmentPressed,
   });
 
   final TextEditingController controller;
   final bool isSending;
   final VoidCallback onSend;
+  final VoidCallback onAttachmentPressed;
+
+  @override
+  State<_MessageComposer> createState() => _MessageComposerState();
+}
+
+class _MessageComposerState extends State<_MessageComposer> {
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _openEmojiKeyboard() {
+    _focusNode.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -508,12 +659,8 @@ class _MessageComposer extends StatelessWidget {
             children: [
               _ComposerIconButton(
                 icon: Remix.add_line,
-                tooltip: 'More actions',
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Attachments coming soon.')),
-                  );
-                },
+                tooltip: 'Attach file or image',
+                onPressed: widget.isSending ? null : widget.onAttachmentPressed,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -528,11 +675,13 @@ class _MessageComposer extends StatelessWidget {
                     children: [
                       Expanded(
                         child: TextField(
-                          controller: controller,
+                          controller: widget.controller,
+                          focusNode: _focusNode,
                           minLines: 1,
                           maxLines: 5,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => onSend(),
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          onSubmitted: (_) => widget.onSend(),
                           decoration: const InputDecoration(
                             hintText: 'Message...',
                             filled: false,
@@ -547,8 +696,8 @@ class _MessageComposer extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Emoji',
-                        onPressed: () {},
+                        tooltip: 'Emoji keyboard',
+                        onPressed: _openEmojiKeyboard,
                         icon: Icon(
                           Remix.emotion_happy_line,
                           color: Colors.grey.shade500,
@@ -568,8 +717,8 @@ class _MessageComposer extends StatelessWidget {
                     backgroundColor: AppColors.primary,
                     shape: const CircleBorder(),
                   ),
-                  onPressed: isSending ? null : onSend,
-                  child: isSending
+                  onPressed: widget.isSending ? null : widget.onSend,
+                  child: widget.isSending
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -598,7 +747,7 @@ class _ComposerIconButton extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

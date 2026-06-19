@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:unitool_app/core/di/dependency_injection.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/discover/domain/entities/discover_filters.dart';
 import 'package:unitool_app/features/discover/presentation/cubit/discover_cubit.dart';
@@ -11,14 +12,37 @@ import 'package:unitool_app/features/favorites/presentation/cubit/favorites_cubi
 import 'package:unitool_app/features/favorites/presentation/cubit/favorites_state.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 
-class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+class DiscoverScreen extends StatelessWidget {
+  const DiscoverScreen({
+    super.key,
+    this.isEmbedded = false,
+    this.initialTools = const [],
+  });
+
+  final bool isEmbedded;
+  final List<ToolModel> initialTools;
 
   @override
-  State<DiscoverScreen> createState() => _DiscoverScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider<DiscoverCubit>(
+      create: (context) =>
+          DiscoverCubit(repository: DependencyInjection.discoverRepository)
+            ..loadInitial(),
+      child: _DiscoverView(isEmbedded: isEmbedded),
+    );
+  }
 }
 
-class _DiscoverScreenState extends State<DiscoverScreen> {
+class _DiscoverView extends StatefulWidget {
+  const _DiscoverView({required this.isEmbedded});
+
+  final bool isEmbedded;
+
+  @override
+  State<_DiscoverView> createState() => _DiscoverViewState();
+}
+
+class _DiscoverViewState extends State<_DiscoverView> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
@@ -29,6 +53,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     'Books',
     'Laptops',
   ];
+
   static const List<String> _facultyOptions = [
     'Engineering',
     'Medicine',
@@ -36,6 +61,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     'Business',
     'Arts',
   ];
+
   static const List<String> _rentalPeriods = [
     'Per Hour',
     'Per Day',
@@ -79,6 +105,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: AppBar(
+        automaticallyImplyLeading: !widget.isEmbedded,
+        title: const Text(
+          'Discover',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
+        ),
+        elevation: 0,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.text,
+      ),
       body: SafeArea(
         child: BlocConsumer<DiscoverCubit, DiscoverState>(
           listener: (context, state) {
@@ -98,7 +134,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  SliverToBoxAdapter(child: _Header(totalCount: _count(state))),
+                  if (widget.isEmbedded)
+                    SliverToBoxAdapter(
+                      child: _Header(totalCount: _count(state)),
+                    ),
                   SliverToBoxAdapter(
                     child: _SearchAndFilters(
                       controller: _searchController,
@@ -194,206 +233,133 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return state is DiscoverLoaded ? state.tools.length : 0;
   }
 
-  Future<void> _showFilterSheet(DiscoverFilters filters) async {
-    final discoverCubit = context.read<DiscoverCubit>();
-    final minController = TextEditingController(
-      text: filters.minPrice?.toStringAsFixed(0) ?? '',
-    );
-    final maxController = TextEditingController(
-      text: filters.maxPrice?.toStringAsFixed(0) ?? '',
-    );
-    DiscoverFilters draft = filters;
-
-    await showModalBottomSheet<void>(
+  void _showFilterSheet(DiscoverFilters currentFilters) {
+    showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (sheetContext) {
+      builder: (context) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
+          builder: (context, setModalState) {
+            return DraggableScrollableSheet(
+              initialChildSize: 0.7,
+              maxChildSize: 0.9,
+              expand: false,
+              builder: (_, scrollController) => Padding(
+                padding: const EdgeInsets.all(24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                    Expanded(
+                      child: ListView(
+                        controller: scrollController,
+                        children: [
+                          const Text(
+                            'Filter Tools',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _FilterSection(
+                            title: 'Faculty',
+                            children: _facultyOptions.map((f) {
+                              final selected = currentFilters.faculties
+                                  .contains(f);
+                              return FilterChip(
+                                label: Text(f),
+                                selected: selected,
+                                onSelected: (val) {
+                                  setModalState(() {
+                                    final updated = Set<String>.from(
+                                      currentFilters.faculties,
+                                    );
+                                    val ? updated.add(f) : updated.remove(f);
+                                    currentFilters = currentFilters.copyWith(
+                                      faculties: updated,
+                                    );
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          _FilterSection(
+                            title: 'Rental Period',
+                            children: _rentalPeriods.map((p) {
+                              final selected = currentFilters.rentalPeriods
+                                  .contains(p);
+                              return FilterChip(
+                                label: Text(p),
+                                selected: selected,
+                                onSelected: (val) {
+                                  setModalState(() {
+                                    final updated = Set<String>.from(
+                                      currentFilters.rentalPeriods,
+                                    );
+                                    val ? updated.add(p) : updated.remove(p);
+                                    currentFilters = currentFilters.copyWith(
+                                      rentalPeriods: updated,
+                                    );
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          const Text(
+                            'Price Range',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          RangeSlider(
+                            values: RangeValues(
+                              currentFilters.minPrice ?? 0,
+                              currentFilters.maxPrice ?? 5000,
+                            ),
+                            min: 0,
+                            max: 5000,
+                            divisions: 50,
+                            labels: RangeLabels(
+                              '${currentFilters.minPrice?.round() ?? 0}',
+                              '${currentFilters.maxPrice?.round() ?? 5000}',
+                            ),
+                            onChanged: (val) {
+                              setModalState(() {
+                                currentFilters = currentFilters.copyWith(
+                                  minPrice: val.start,
+                                  maxPrice: val.end,
+                                );
+                              });
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Filters',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          this.context.read<DiscoverCubit>().updateFilters(
+                            currentFilters,
+                          );
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Text(
+                          'Apply Filters',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _FilterSection(
-                      title: 'Faculty',
-                      children: _facultyOptions
-                          .map(
-                            (faculty) => FilterChip(
-                              label: Text(faculty),
-                              selected: draft.faculty == faculty,
-                              onSelected: (_) => setSheetState(() {
-                                draft = draft.copyWith(
-                                  faculty: draft.faculty == faculty
-                                      ? null
-                                      : faculty,
-                                  clearFaculty: draft.faculty == faculty,
-                                );
-                              }),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    _FilterSection(
-                      title: 'Rental Period',
-                      children: _rentalPeriods
-                          .map(
-                            (period) => FilterChip(
-                              label: Text(period),
-                              selected: draft.rentalPeriod == period,
-                              onSelected: (_) => setSheetState(() {
-                                draft = draft.copyWith(
-                                  rentalPeriod: draft.rentalPeriod == period
-                                      ? null
-                                      : period,
-                                  clearRentalPeriod:
-                                      draft.rentalPeriod == period,
-                                );
-                              }),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    _FilterSection(
-                      title: 'Price Range',
-                      children: [
-                        ChoiceChip(
-                          label: const Text('0 - 100 EGP'),
-                          selected:
-                              draft.minPrice == 0 && draft.maxPrice == 100,
-                          onSelected: (_) => setSheetState(() {
-                            draft = draft.copyWith(minPrice: 0, maxPrice: 100);
-                            minController.text = '0';
-                            maxController.text = '100';
-                          }),
-                        ),
-                        ChoiceChip(
-                          label: const Text('100 - 500 EGP'),
-                          selected:
-                              draft.minPrice == 100 && draft.maxPrice == 500,
-                          onSelected: (_) => setSheetState(() {
-                            draft = draft.copyWith(
-                              minPrice: 100,
-                              maxPrice: 500,
-                            );
-                            minController.text = '100';
-                            maxController.text = '500';
-                          }),
-                        ),
-                        ChoiceChip(
-                          label: const Text('500+ EGP'),
-                          selected:
-                              draft.minPrice == 500 && draft.maxPrice == null,
-                          onSelected: (_) => setSheetState(() {
-                            draft = draft.copyWith(
-                              minPrice: 500,
-                              clearMaxPrice: true,
-                            );
-                            minController.text = '500';
-                            maxController.clear();
-                          }),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: minController,
-                            keyboardType: TextInputType.number,
-                            decoration: _sheetInputDecoration('Min EGP'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: maxController,
-                            keyboardType: TextInputType.number,
-                            decoration: _sheetInputDecoration('Max EGP'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Available now'),
-                      value: draft.availableNow,
-                      activeThumbColor: AppColors.primary,
-                      onChanged: (value) => setSheetState(() {
-                        draft = draft.copyWith(availableNow: value);
-                      }),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                              _searchController.clear();
-                              discoverCubit.clearFilters();
-                            },
-                            child: const Text('Clear'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () {
-                              final min = double.tryParse(
-                                minController.text.trim(),
-                              );
-                              final max = double.tryParse(
-                                maxController.text.trim(),
-                              );
-                              Navigator.pop(sheetContext);
-                              discoverCubit.updateFilters(
-                                draft.copyWith(
-                                  minPrice: min,
-                                  maxPrice: max,
-                                  clearMinPrice: min == null,
-                                  clearMaxPrice: max == null,
-                                ),
-                              );
-                            },
-                            child: const Text('Apply'),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
@@ -435,7 +401,12 @@ class _Header extends StatelessWidget {
               children: [
                 Text(
                   'Discover',
-                  style: TextStyle(fontSize: 30, color: AppColors.primary, fontWeight: FontWeight.bold , fontFamily: 'Roboto'),
+                  style: TextStyle(
+                    fontSize: 30,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Roboto',
+                  ),
                 ),
                 SizedBox(height: 4),
                 Text(
@@ -531,16 +502,15 @@ class _SearchAndFilters extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(category),
-                      selected: filters.category == category,
+                      selected: filters.categories.contains(category),
                       onSelected: (_) {
-                        onFilterChanged(
-                          filters.copyWith(
-                            category: filters.category == category
-                                ? null
-                                : category,
-                            clearCategory: filters.category == category,
-                          ),
-                        );
+                        final updated = Set<String>.from(filters.categories);
+                        if (updated.contains(category)) {
+                          updated.remove(category);
+                        } else {
+                          updated.add(category);
+                        }
+                        onFilterChanged(filters.copyWith(categories: updated));
                       },
                     ),
                   ),
@@ -617,8 +587,9 @@ class _MarketplaceToolCard extends StatelessWidget {
     final primaryTextColor = isUnavailable
         ? const Color(0xFF455154)
         : Colors.black;
-    final secondaryTextColor =
-        isUnavailable ? const Color(0xFF6A7578) : Colors.black54;
+    final secondaryTextColor = isUnavailable
+        ? const Color(0xFF6A7578)
+        : Colors.black54;
 
     return InkWell(
       onTap: () => Navigator.pushNamed(
