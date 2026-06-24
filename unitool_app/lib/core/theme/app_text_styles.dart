@@ -1,27 +1,35 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:unitool_app/core/theme/app_color.dart'; // تأكد من إضافته في pubspec.yaml
+import 'package:unitool_app/core/theme/app_color.dart';
 
 class AppTextStyles {
-  static TextStyle get heading1 => GoogleFonts.poppins(
+  static TextStyle get heading1 => const TextStyle(
+    fontFamily: 'Poppins',
     fontSize: 28,
     fontWeight: FontWeight.bold,
     color: AppColors.text,
   );
 
-  static TextStyle get heading2 => GoogleFonts.poppins(
+  static TextStyle get heading2 => const TextStyle(
+    fontFamily: 'Poppins',
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: AppColors.text,
   );
 
-  static TextStyle get bodyLarge =>
-      GoogleFonts.inter(fontSize: 16, color: AppColors.text);
+  static TextStyle get bodyLarge => const TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 16,
+    color: AppColors.text,
+  );
 
-  static TextStyle get bodyMedium =>
-      GoogleFonts.inter(fontSize: 14, color: AppColors.text.withOpacity(0.7));
+  static TextStyle get bodyMedium => TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 14,
+    color: AppColors.text.withOpacity(0.7),
+  );
 
-  static TextStyle get buttonText => GoogleFonts.poppins(
+  static TextStyle get buttonText => const TextStyle(
+    fontFamily: 'Poppins',
     fontSize: 16,
     fontWeight: FontWeight.bold,
     color: Colors.white,

@@ -8,7 +8,7 @@ import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_state.dart';
 import 'package:unitool_app/features/home/presentation/widgets/category_selector.dart';
 import 'package:unitool_app/features/home/presentation/widgets/home_filter_sheet.dart';
-import 'package:unitool_app/features/home/presentation/widgets/recommended_banner.dart';
+import 'package:unitool_app/features/home/presentation/widgets/share_hub_banner.dart';
 import 'package:unitool_app/features/home/presentation/widgets/recently_added_section.dart';
 import 'package:unitool_app/features/home/presentation/widgets/campus_location_card.dart';
 import 'package:unitool_app/features/home/presentation/widgets/home_shimmer_loading.dart';
@@ -83,7 +83,7 @@ class HomeScreen extends StatelessWidget {
                           context.read<HomeCubit>().toggleCategory(category);
                         },
                       ),
-                      RecommendedBanner(faculty: state.userFaculty),
+                      ShareHubBanner(faculty: state.userFaculty),
                       
                       // Section 1: Available For Rent
                       BlocBuilder<FavoritesCubit, FavoritesState>(

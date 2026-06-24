@@ -1,5 +1,6 @@
 // config/routes/app_router.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:unitool_app/config/routes/main_navigation_shell.dart';
 import 'package:unitool_app/features/chat/presentation/ui/ai_chat_page.dart';
 import 'package:unitool_app/core/services/auth_gate_screen.dart';
@@ -9,6 +10,10 @@ import 'package:unitool_app/features/onboarding/onboarding_screen.dart';
 import 'package:unitool_app/features/notifications/presentation/notifications_screen.dart';
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/product_datails/ui/product_details_screen.dart';
+import 'package:unitool_app/features/share_hub/presentation/screens/share_hub_feed_screen.dart';
+import 'package:unitool_app/features/share_hub/presentation/cubit/share_hub_cubit.dart';
+import 'package:unitool_app/features/share_hub/data/repositories/share_hub_repository_impl.dart';
+import 'package:unitool_app/features/share_hub/data/datasources/share_hub_remote_datasource.dart';
 import 'package:unitool_app/features/signup/ui/signup_screen.dart';
 import 'package:unitool_app/features/discover/presentation/screens/browse_all_tools_screen.dart';
 import '../../features/login/ui/login_screen.dart';
@@ -34,6 +39,18 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const AiChatPage());
       case '/notifications':
         return MaterialPageRoute(builder: (_) => NotificationsScreen());
+      
+      case '/shareHub':
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => ShareHubCubit(
+              ShareHubRepositoryImpl(
+                ShareHubRemoteDataSource(),
+              ),
+            )..loadRequests(),
+            child: const ShareHubFeedScreen(),
+          ),
+        );
 
       case '/home':
       case '/mainShell':

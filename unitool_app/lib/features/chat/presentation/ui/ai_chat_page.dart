@@ -35,7 +35,7 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => AiChatCubit(AiRepositoryImpl())..loadMessages(),
+      create: (context) => AiChatCubit(AiRepositoryImpl()),
       child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(

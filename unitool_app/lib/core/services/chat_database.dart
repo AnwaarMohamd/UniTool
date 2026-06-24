@@ -24,10 +24,13 @@ class ChatDatabase {
   Future _createDB(Database db, int version) async {
     await db.execute('''
       CREATE TABLE messages (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY,
         text TEXT NOT NULL,
-        isUser INTEGER NOT NULL,
-        timestamp TEXT NOT NULL
+        role TEXT NOT NULL,
+        timestamp TEXT NOT NULL,
+        suggestions TEXT,
+        action TEXT,
+        actionData TEXT
       )
     ''');
   }
@@ -35,9 +38,13 @@ class ChatDatabase {
   Future<void> saveMessage(AiChatMessage message) async {
     final db = await instance.database;
     await db.insert('messages', {
+      'id': message.id,
       'text': message.text,
-      'isUser': message.isUser ? 1 : 0,
+      'role': message.role.displayName,
       'timestamp': message.timestamp.toIso8601String(),
+      'suggestions': message.suggestions?.join(','),
+      'action': message.action?.displayName,
+      'actionData': message.actionData != null ? message.actionData.toString() : null,
     });
   }
 
@@ -45,11 +52,24 @@ class ChatDatabase {
     final db = await instance.database;
     final result = await db.query('messages', orderBy: 'timestamp ASC');
 
-    return result.map((json) => AiChatMessage(
-      text: json['text'] as String,
-      isUser: json['isUser'] == 1,
-      timestamp: DateTime.parse(json['timestamp'] as String),
-    )).toList();
+    return result.map((json) {
+      final roleStr = json['role'] as String;
+      final role = roleStr == 'user' ? MessageRole.user : MessageRole.assistant;
+      
+      return AiChatMessage(
+        id: json['id'] as String,
+        text: json['text'] as String,
+        role: role,
+        timestamp: DateTime.parse(json['timestamp'] as String),
+        suggestions: json['suggestions'] != null 
+            ? (json['suggestions'] as String).split(',')
+            : null,
+        action: MessageAction.values.firstWhere(
+          (e) => e.displayName == json['action'],
+          orElse: () => MessageAction.none,
+        ),
+      );
+    }).toList();
   }
 
   Future<void> clearHistory() async {

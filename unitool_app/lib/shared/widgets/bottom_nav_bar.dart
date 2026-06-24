@@ -12,7 +12,7 @@ class CustomBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  // القائمة الجديدة بالترتيب المطلوب
+  // Original bottom navigation (5 tabs)
   static const _items = [
     _NavItem(
       index: 0,
@@ -40,7 +40,7 @@ class CustomBottomNavBar extends StatelessWidget {
     ),
     _NavItem(
       index: 4,
-      icon: Remix.user_6_line, // أيقونة البروفايل الجديدة
+      icon: Remix.user_6_line,
       activeIcon: Remix.user_6_fill,
       label: 'Profile',
     ),

@@ -5,7 +5,7 @@ import 'package:unitool_app/core/constants/api_keys.dart';
 class AiRepositoryImpl implements AiRepository {
   AiRepositoryImpl() {
     OpenAI.apiKey = ApiKeys.groqApiKey;
-    OpenAI.baseUrl = "https://api.groq.com/openai";
+    OpenAI.baseUrl = "https://api.groq.com/openai/v1";
   }
 
   final List<OpenAIChatCompletionChoiceMessageModel> _chatHistory = [
@@ -47,5 +47,29 @@ class AiRepositoryImpl implements AiRepository {
     } catch (e) {
       return "Connection error: Please check your API key or internet connection.";
     }
+  }
+
+  @override
+  Stream<String> getStreamingResponse(String message) async* {
+    yield "Streaming not implemented in this version";
+  }
+
+  @override
+  List<String> getSuggestedPrompts() {
+    return [
+      "Find tools for my project",
+      "How do I rent a tool?",
+      "Show me available calculators",
+    ];
+  }
+
+  @override
+  List<String> getQuickActions() {
+    return ["Browse Tools", "My Rentals", "Help"];
+  }
+
+  @override
+  String getOnboardingMessage() {
+    return "Hi! I'm here to help you find and rent academic tools. What are you looking for?";
   }
 }

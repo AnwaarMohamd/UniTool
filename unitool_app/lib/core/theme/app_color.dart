@@ -14,6 +14,8 @@ abstract class AppColors {
 
   static const Color error = Color(0xFFE57373);
   static const Color success = Color(0xFF81C784);
+  static const Color warning = Color(0xFFFFB74D);
+  static const Color info = Color(0xFF64B5F6);
 
   // Optional
   static const Color border = Color(0xFFE0E0E0);

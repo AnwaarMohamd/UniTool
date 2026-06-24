@@ -63,12 +63,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               ),
               const MyOrdersAndRentalsScreen(
                 isEmbedded: true,
-              ), // الترتيب الجديد: Orders رقم 1
+              ),
               const MyToolsScreen(
                 isEmbedded: true,
-              ), // الترتيب الجديد: My Tools رقم 2
-              const ChatListScreen(), // الترتيب الجديد: Messages رقم 3
-              const ProfileScreen(), // الترتيب الجديد: Profile رقم 4
+              ),
+              const ChatListScreen(),
+              const ProfileScreen(),
             ],
           ),
           floatingActionButton: Column(
