@@ -31,497 +31,824 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary.withOpacity(0.8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.primary,
+                    AppColors.primary.withOpacity(0.8),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                child: const Icon(
-                  Remix.share_forward_fill,
-                  color: Colors.white,
-                  size: 20,
-                ),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 12),
-              const Text(
-                'Share Hub',
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              child: const Icon(
+                Remix.share_forward_fill,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'Share Hub',
+              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.white.withOpacity(0.95),
+        elevation: 0,
+        foregroundColor: AppColors.text,
+        actions: [
+          Stack(
+            children: [
+              IconButton(
+                icon: const Icon(Remix.notification_3_line),
+                onPressed: () {
+                  // TODO: Navigate to notifications
+                },
+              ),
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: AppColors.error,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                ),
               ),
             ],
           ),
-          backgroundColor: Colors.white.withOpacity(0.95),
-          elevation: 0,
-          foregroundColor: AppColors.text,
-          actions: [
-            Stack(
-              children: [
-                IconButton(
-                  icon: const Icon(Remix.notification_3_line),
-                  onPressed: () {
-                    // TODO: Navigate to notifications
-                  },
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: AppColors.error,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => context.read<ShareHubCubit>().loadRequests(),
         color: AppColors.primary,
         child: Container(
           decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.background,
-                  Colors.white,
-                  AppColors.primary.withOpacity(0.03),
-                ],
-              ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.background,
+                Colors.white,
+                AppColors.primary.withOpacity(0.05),
+              ],
             ),
+          ),
           child: Column(
             children: [
-                _buildFilterChips(),
-                Expanded(
-                  child: BlocBuilder<ShareHubCubit, ShareHubState>(
-                    builder: (context, state) {
-                      if (state.isLoading) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
-                      }
+              _buildFilterChips(),
+              Expanded(
+                child: BlocBuilder<ShareHubCubit, ShareHubState>(
+                  builder: (context, state) {
+                    if (state.isLoading) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-                      if (state.error != null) {
-                        return Center(
+                    if (state.error != null) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: AppColors.error.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.error_outline,
+                                color: AppColors.error,
+                                size: 48,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Oops! Something went wrong',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              state.error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  context.read<ShareHubCubit>().loadRequests(),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Try Again'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    if (state.requests.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(20),
+                                padding: const EdgeInsets.all(28),
                                 decoration: BoxDecoration(
-                                  color: AppColors.error.withOpacity(0.1),
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      AppColors.primary.withOpacity(0.15),
+                                      AppColors.primary.withOpacity(0.05),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.error_outline, color: AppColors.error, size: 48),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Oops! Something went wrong',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.text,
+                                child: Icon(
+                                  Remix.share_forward_line,
+                                  size: 56,
+                                  color: AppColors.primary,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                state.error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 14, color: AppColors.grey),
-                              ),
                               const SizedBox(height: 24),
-                              ElevatedButton.icon(
-                                onPressed: () => context.read<ShareHubCubit>().loadRequests(),
-                                icon: const Icon(Icons.refresh_rounded, size: 18),
-                                label: const Text('Try Again'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                              Text(
+                                'No Needs Yet',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Be the first to share a need!\nHelp others find what they\'re looking for.',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.grey,
+                                  height: 1.5,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 28),
+                              Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      AppColors.primary,
+                                      AppColors.primary.withOpacity(0.85),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.primary.withOpacity(0.3),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton.icon(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => BlocProvider.value(
+                                          value: context.read<ShareHubCubit>(),
+                                          child: const CreateRequestScreen(),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    color: Colors.white,
+                                  ),
+                                  label: const Text(
+                                    'Create First Need',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 28,
+                                      vertical: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      }
+                        ),
+                      );
+                    }
 
-                      if (state.requests.isEmpty) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withOpacity(0.1),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.inbox_outlined, size: 64, color: AppColors.primary),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No requests found',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.text,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Try adjusting your filters or create a new request',
-                                style: TextStyle(fontSize: 14, color: AppColors.grey),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.requests.length + (state.isLoadingMore ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == state.requests.length) {
-                            return const Padding(
-                              padding: EdgeInsets.all(16.0),
-                              child: Center(
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            );
-                          }
-
-                          final request = state.requests[index];
-                          return FadeInUp(
-                            duration: Duration(milliseconds: 400 + (index * 100)),
-                            child: _RequestCard(
-                              request: request,
-                              isLiked: state.likedRequests.contains(request.id),
-                              onLikeToggle: () => context.read<ShareHubCubit>().toggleLike(request.id),
-                              onTap: () {
-                                context.read<ShareHubCubit>().selectRequest(request);
-                              },
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount:
+                          state.requests.length + (state.isLoadingMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == state.requests.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16.0),
+                            child: Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                           );
-                        },
-                      );
-                    },
-                  ),
+                        }
+
+                        final request = state.requests[index];
+                        return FadeInUp(
+                          duration: Duration(milliseconds: 400 + (index * 100)),
+                          child: _RequestCard(
+                            request: request,
+                            isLiked: state.likedRequests.contains(request.id),
+                            onLikeToggle: () => context
+                                .read<ShareHubCubit>()
+                                .toggleLike(request.id),
+                            onTap: () {
+                              Navigator.pushNamed(
+                                context,
+                                '/needDetails',
+                                arguments: request.id,
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
-              ],
-            ),
-          ),
-        ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.primary, AppColors.primary.withOpacity(0.85)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withOpacity(0.4),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: FloatingActionButton.extended(
-            onPressed: () {
-              debugPrint('=== FAB PRESSED ===');
-              debugPrint('Navigating to CreateRequestScreen');
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => BlocProvider.value(
-                    value: context.read<ShareHubCubit>(),
-                    child: const CreateRequestScreen(),
-                  ),
-                ),
-              );
-            },
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            icon: const Icon(Icons.add, color: Colors.white),
-            label: const Text(
-              'New Request',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
+        ),
       ),
-      );
-    }
-  }
-
-  Widget _buildFilterChips() {
-    return BlocBuilder<ShareHubCubit, ShareHubState>(
-      buildWhen: (previous, current) =>
-          previous.selectedTypeFilter != current.selectedTypeFilter ||
-          previous.selectedStatusFilter != current.selectedStatusFilter ||
-          previous.selectedCategoryFilter != current.selectedCategoryFilter,
-      builder: (context, state) {
-        final categories = context.read<ShareHubCubit>().getAvailableCategories();
-        final hasActiveFilters = state.selectedTypeFilter != null || 
-                                  state.selectedStatusFilter != null || 
-                                  state.selectedCategoryFilter != null;
-        
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              bottom: BorderSide(color: AppColors.border, width: 1),
-            ),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.primary, AppColors.primary.withOpacity(0.85)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      'Filters',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withOpacity(0.4),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: FloatingActionButton.extended(
+          onPressed: () {
+            debugPrint('=== FAB PRESSED ===');
+            debugPrint('Navigating to CreateRequestScreen');
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BlocProvider.value(
+                  value: context.read<ShareHubCubit>(),
+                  child: const CreateRequestScreen(),
+                ),
+              ),
+            );
+          },
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          icon: const Icon(Icons.add, color: Colors.white),
+          label: const Text(
+            'New Need',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _buildFilterChips() {
+  return BlocBuilder<ShareHubCubit, ShareHubState>(
+    buildWhen: (previous, current) =>
+        previous.selectedPriorityFilter != current.selectedPriorityFilter ||
+        previous.selectedStatusFilter != current.selectedStatusFilter ||
+        previous.selectedCategoryFilter != current.selectedCategoryFilter,
+    builder: (context, state) {
+      final categories = context.read<ShareHubCubit>().getAvailableCategories();
+      final hasActiveFilters =
+          state.selectedPriorityFilter != null ||
+          state.selectedStatusFilter != null ||
+          (state.selectedCategoryFilter != null &&
+              state.selectedCategoryFilter!.isNotEmpty);
+
+      return Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white, AppColors.primary.withOpacity(0.03)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: AppColors.border.withOpacity(0.5),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  const Spacer(),
-                  if (hasActiveFilters)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${_getActiveFilterCount(state)} active',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.primary,
+                        AppColors.primary.withOpacity(0.8),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.tune_rounded, size: 16, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text(
+                        'Filters',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
+                          letterSpacing: 0.3,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                if (hasActiveFilters)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                  const SizedBox(width: 8),
-                  if (hasActiveFilters)
-                    TextButton.icon(
-                      onPressed: () => context.read<ShareHubCubit>().clearFilters(),
-                      icon: const Icon(Icons.clear_all_rounded, size: 14),
-                      label: const Text('Clear All', style: TextStyle(fontSize: 11)),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.primary,
+                          AppColors.primary.withOpacity(0.85),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${_getActiveFilterCount(state)} active',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
                     ),
+                  ),
+                const SizedBox(width: 8),
+                if (hasActiveFilters)
+                  TextButton.icon(
+                    onPressed: () =>
+                        context.read<ShareHubCubit>().clearFilters(),
+                    icon: Icon(
+                      Icons.clear_all_rounded,
+                      size: 14,
+                      color: AppColors.error,
+                    ),
+                    label: Text(
+                      'Clear All',
+                      style: TextStyle(fontSize: 11, color: AppColors.error),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: AppColors.error.withOpacity(0.08),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.background.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.flag_rounded,
+                          size: 16,
+                          color: AppColors.grey,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Priority',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildPremiumChip(
+                            label: 'All',
+                            isSelected: state.selectedPriorityFilter == null,
+                            onTap: () => context
+                                .read<ShareHubCubit>()
+                                .setPriorityFilter(null),
+                          ),
+
+                          const SizedBox(width: 6),
+
+                          _buildPremiumChip(
+                            label: 'Low',
+                            color: const Color(0xFF4CAF50),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.low,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setPriorityFilter(
+                                  state.selectedPriorityFilter ==
+                                          NeedPriority.low
+                                      ? null
+                                      : NeedPriority.low,
+                                ),
+                          ),
+
+                          const SizedBox(width: 6),
+
+                          _buildPremiumChip(
+                            label: 'Medium',
+                            color: const Color(0xFFFF9800),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.normal,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setPriorityFilter(
+                                  state.selectedPriorityFilter ==
+                                          NeedPriority.normal
+                                      ? null
+                                      : NeedPriority.normal,
+                                ),
+                          ),
+
+                          const SizedBox(width: 6),
+
+                          _buildPremiumChip(
+                            label: 'Urgent',
+                            color: const Color(0xFFF44336),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.urgent,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setPriorityFilter(
+                                  state.selectedPriorityFilter ==
+                                          NeedPriority.urgent
+                                      ? null
+                                      : NeedPriority.urgent,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _FilterChip(
-                      label: 'All Types',
-                      isSelected: state.selectedTypeFilter == null,
-                      onTap: () => context.read<ShareHubCubit>().setTypeFilter(null),
-                    ),
-                    const SizedBox(width: 10),
-                    _FilterChip(
-                      label: 'Borrow',
-                      icon: Remix.hourglass_line,
-                      color: const Color(0xFF9C27B0),
-                      isSelected: state.selectedTypeFilter == RequestType.borrow,
-                      onTap: () => context.read<ShareHubCubit>().setTypeFilter(
-                        state.selectedTypeFilter == RequestType.borrow ? null : RequestType.borrow,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _FilterChip(
-                      label: 'Rent',
-                      icon: Remix.money_dollar_circle_line,
-                      color: const Color(0xFF2196F3),
-                      isSelected: state.selectedTypeFilter == RequestType.rent,
-                      onTap: () => context.read<ShareHubCubit>().setTypeFilter(
-                        state.selectedTypeFilter == RequestType.rent ? null : RequestType.rent,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _FilterChip(
-                      label: 'Buy',
-                      icon: Remix.shopping_cart_line,
-                      color: const Color(0xFF4CAF50),
-                      isSelected: state.selectedTypeFilter == RequestType.buy,
-                      onTap: () => context.read<ShareHubCubit>().setTypeFilter(
-                        state.selectedTypeFilter == RequestType.buy ? null : RequestType.buy,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _FilterChip(
-                      label: 'Help',
-                      icon: Remix.question_line,
-                      color: const Color(0xFFFF9800),
-                      isSelected: state.selectedTypeFilter == RequestType.needHelp,
-                      onTap: () => context.read<ShareHubCubit>().setTypeFilter(
-                        state.selectedTypeFilter == RequestType.needHelp ? null : RequestType.needHelp,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            const SizedBox(height: 10),
+
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.background.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(height: 12),
-              Row(
+              child: Row(
                 children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.sync_alt_rounded,
+                          size: 16,
+                          color: AppColors.grey,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Status',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
                   Expanded(
-                    child: SizedBox(
-                      height: 36,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          _FilterChip(
+                          _buildPremiumChip(
                             label: 'Open',
-                            isSelected: state.selectedStatusFilter == RequestStatus.open,
                             isSmall: true,
-                            onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                              state.selectedStatusFilter == RequestStatus.open ? null : RequestStatus.open,
-                            ),
+                            isSelected:
+                                state.selectedStatusFilter ==
+                                RequestStatus.active,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setStatusFilter(
+                                  state.selectedStatusFilter ==
+                                          RequestStatus.active
+                                      ? null
+                                      : RequestStatus.active,
+                                ),
                           ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'In Progress',
-                            isSelected: state.selectedStatusFilter == RequestStatus.inProgress,
+
+                          const SizedBox(width: 6),
+
+                          _buildPremiumChip(
+                            label: 'Accepted',
                             isSmall: true,
-                            onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                              state.selectedStatusFilter == RequestStatus.inProgress ? null : RequestStatus.inProgress,
-                            ),
+                            isSelected:
+                                state.selectedStatusFilter ==
+                                RequestStatus.accepted,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setStatusFilter(
+                                  state.selectedStatusFilter ==
+                                          RequestStatus.accepted
+                                      ? null
+                                      : RequestStatus.accepted,
+                                ),
                           ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'Resolved',
-                            isSelected: state.selectedStatusFilter == RequestStatus.resolved,
+
+                          const SizedBox(width: 6),
+
+                          _buildPremiumChip(
+                            label: 'Completed',
                             isSmall: true,
-                            onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                              state.selectedStatusFilter == RequestStatus.resolved ? null : RequestStatus.resolved,
-                            ),
+                            isSelected:
+                                state.selectedStatusFilter ==
+                                RequestStatus.completed,
+                            onTap: () =>
+                                context.read<ShareHubCubit>().setStatusFilter(
+                                  state.selectedStatusFilter ==
+                                          RequestStatus.completed
+                                      ? null
+                                      : RequestStatus.completed,
+                                ),
                           ),
-                          const SizedBox(width: 8),
-                          _FilterChip(
-                            label: 'Closed',
-                            isSelected: state.selectedStatusFilter == RequestStatus.closed,
-                            isSmall: true,
-                            onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                              state.selectedStatusFilter == RequestStatus.closed ? null : RequestStatus.closed,
+
+                          const SizedBox(width: 6),
+
+                          SizedBox(
+                            width: 115,
+                            height: 34,
+                            child: DropdownButtonHideUnderline(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: state.selectedCategoryFilter != null
+                                      ? LinearGradient(
+                                          colors: [
+                                            AppColors.primary,
+                                            AppColors.primary.withOpacity(0.85),
+                                          ],
+                                        )
+                                      : null,
+                                  color: state.selectedCategoryFilter != null
+                                      ? null
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: state.selectedCategoryFilter != null
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: DropdownButton<String>(
+                                  isExpanded: true,
+                                  value: state.selectedCategoryFilter,
+                                  hint: Text(
+                                    'Category',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.grey,
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 18,
+                                    color: state.selectedCategoryFilter != null
+                                        ? Colors.white
+                                        : AppColors.grey,
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem<String>(
+                                      value: null,
+                                      child: Text('All'),
+                                    ),
+                                    ...categories.map(
+                                      (category) => DropdownMenuItem<String>(
+                                        value: category,
+                                        child: Text(
+                                          category,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (value) {
+                                    context
+                                        .read<ShareHubCubit>()
+                                        .setCategoryFilter(value);
+                                  },
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  if (categories.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(left: 8),
-                      child: DropdownButtonHideUnderline(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: state.selectedCategoryFilter != null
-                                ? AppColors.primary.withOpacity(0.1)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: state.selectedCategoryFilter != null
-                                  ? AppColors.primary
-                                  : AppColors.border,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: DropdownButton<String>(
-                            value: state.selectedCategoryFilter,
-                            hint: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.category_outlined, size: 14, color: AppColors.grey),
-                                const SizedBox(width: 4),
-                                const Text(
-                                  'Category',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                            icon: Icon(
-                              Icons.arrow_drop_down_rounded,
-                              size: 20,
-                              color: state.selectedCategoryFilter != null
-                                  ? AppColors.primary
-                                  : AppColors.grey,
-                            ),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.text,
-                            ),
-                            items: [
-                              const DropdownMenuItem<String>(
-                                value: null,
-                                child: Text('All Categories'),
-                              ),
-                              ...categories.map((category) {
-                                return DropdownMenuItem<String>(
-                                  value: category,
-                                  child: Text(category),
-                                );
-                              }).toList(),
-                            ],
-                            onChanged: (value) {
-                              context.read<ShareHubCubit>().setCategoryFilter(value);
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
 
-  int _getActiveFilterCount(ShareHubState state) {
-    int count = 0;
-    if (state.selectedTypeFilter != null) count++;
-    if (state.selectedStatusFilter != null) count++;
-    if (state.selectedCategoryFilter != null && state.selectedCategoryFilter!.isNotEmpty) count++;
-    return count;
-  }
+Widget _buildPremiumChip({
+  required String label,
+  required bool isSelected,
+  bool isSmall = false,
+  Color? color,
+  VoidCallback? onTap,
+}) {
+  final chipColor = color ?? AppColors.primary;
 
+  return GestureDetector(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmall ? 10 : 14,
+        vertical: isSmall ? 5 : 7,
+      ),
+      decoration: BoxDecoration(
+        gradient: isSelected
+            ? LinearGradient(
+                colors: [chipColor, chipColor.withOpacity(0.8)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isSelected ? null : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isSelected ? chipColor : AppColors.border,
+          width: 1.2,
+        ),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: chipColor.withOpacity(0.25),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: isSmall ? 11 : 12,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          color: isSelected ? Colors.white : AppColors.text,
+        ),
+      ),
+    ),
+  );
+}
+
+int _getActiveFilterCount(ShareHubState state) {
+  int count = 0;
+  if (state.selectedPriorityFilter != null) count++;
+  if (state.selectedStatusFilter != null) count++;
+  if (state.selectedCategoryFilter != null &&
+      state.selectedCategoryFilter!.isNotEmpty)
+    count++;
+  return count;
+}
 
 class _FilterChip extends StatelessWidget {
   final String label;
@@ -543,7 +870,7 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chipColor = color ?? AppColors.primary;
-    
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -554,7 +881,7 @@ class _FilterChip extends StatelessWidget {
           vertical: isSmall ? 6 : 10,
         ),
         decoration: BoxDecoration(
-          gradient: isSelected 
+          gradient: isSelected
               ? LinearGradient(
                   colors: [chipColor, chipColor.withOpacity(0.8)],
                   begin: Alignment.topLeft,
@@ -635,31 +962,32 @@ class _RequestCard extends StatelessWidget {
 
   Color _getStatusColor(RequestStatus status) {
     switch (status) {
-      case RequestStatus.open:
+      case RequestStatus.active:
         return AppColors.success;
-      case RequestStatus.inProgress:
-        return AppColors.warning;
-      case RequestStatus.resolved:
+      case RequestStatus.accepted:
         return AppColors.info;
-      case RequestStatus.closed:
+      case RequestStatus.completed:
         return AppColors.grey;
+    }
+  }
+
+  Color _getPriorityColor(NeedPriority priority) {
+    switch (priority) {
+      case NeedPriority.low:
+        return const Color(0xFF4CAF50);
+      case NeedPriority.normal:
+        return const Color(0xFFFF9800);
+      case NeedPriority.urgent:
+        return const Color(0xFFF44336);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final type = request.requestType.displayName;
     final category = request.category;
-    final title = request.title;
     final description = request.description;
     final status = request.status;
-    
-    final typeColors = {
-      'Borrow': const Color(0xFF9C27B0),
-      'Rent': const Color(0xFF2196F3),
-      'Buy': const Color(0xFF4CAF50),
-      'Need Help': const Color(0xFFFF9800),
-    };
+    final priority = request.priority;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -686,12 +1014,15 @@ class _RequestCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          (typeColors[type] ?? AppColors.primary),
-                          (typeColors[type] ?? AppColors.primary).withOpacity(0.8),
+                          _getPriorityColor(priority),
+                          _getPriorityColor(priority).withOpacity(0.8),
                         ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -699,7 +1030,7 @@ class _RequestCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      type,
+                      priority.displayName,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -709,11 +1040,17 @@ class _RequestCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: _getStatusColor(status).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _getStatusColor(status).withOpacity(0.3), width: 1),
+                      border: Border.all(
+                        color: _getStatusColor(status).withOpacity(0.3),
+                        width: 1,
+                      ),
                     ),
                     child: Text(
                       status.displayName.toUpperCase(),
@@ -727,13 +1064,16 @@ class _RequestCard extends StatelessWidget {
                   ),
                 ],
               ),
-              
+
               const SizedBox(height: 14),
-              
+
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       borderRadius: BorderRadius.circular(8),
@@ -741,7 +1081,11 @@ class _RequestCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.category_outlined, size: 12, color: AppColors.grey),
+                        Icon(
+                          Icons.category_outlined,
+                          size: 12,
+                          color: AppColors.grey,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           category,
@@ -756,7 +1100,10 @@ class _RequestCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(6),
@@ -764,7 +1111,11 @@ class _RequestCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.access_time_rounded, size: 12, color: AppColors.primary),
+                        Icon(
+                          Icons.access_time_rounded,
+                          size: 12,
+                          color: AppColors.primary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           _formatTimeAgo(request.createdAt),
@@ -779,11 +1130,11 @@ class _RequestCard extends StatelessWidget {
                   ),
                 ],
               ),
-              
+
               const SizedBox(height: 12),
-              
+
               Text(
-                title,
+                description,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -793,24 +1144,14 @@ class _RequestCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              
-              const SizedBox(height: 8),
-              
-              Text(
-                description,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.grey,
-                  height: 1.6,
-                ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              
+
               const SizedBox(height: 16),
-              
+
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(12),
@@ -818,7 +1159,10 @@ class _RequestCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(10),
@@ -834,14 +1178,21 @@ class _RequestCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Text(
                             '${request.likesCount}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.text, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(10),
@@ -849,18 +1200,29 @@ class _RequestCard extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Icon(Remix.hand_coin_line, size: 14, color: AppColors.primary),
+                          Icon(
+                            Remix.hand_coin_line,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             '${request.offersCount}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.text, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primary.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(10),
@@ -868,11 +1230,19 @@ class _RequestCard extends StatelessWidget {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.touch_app_rounded, size: 14, color: AppColors.primary),
+                          Icon(
+                            Icons.touch_app_rounded,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             'View Details',
-                            style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),

@@ -5,6 +5,7 @@ import '../../../home/data/models/home_tool_model.dart';
 import '../../../messaging/data/messaging_repository.dart';
 import '../../../notifications/data/notification_repository.dart';
 import '../models/rental_request_model.dart';
+import '../../../share_hub/domain/entities/share_hub_offer.dart';
 
 class CheckoutRepository {
   CheckoutRepository({
@@ -12,13 +13,17 @@ class CheckoutRepository {
     MessagingRepository? messagingRepository,
     NotificationRepository? notificationRepository,
   }) : _supabaseClient = supabaseClient ?? Supabase.instance.client,
-       _messagingRepository = messagingRepository ?? MessagingRepository(),
-       _notificationRepository =
-           notificationRepository ?? NotificationRepository();
+        _messagingRepository = messagingRepository ?? MessagingRepository(),
+        _notificationRepository =
+            notificationRepository ?? NotificationRepository();
 
   final SupabaseClient _supabaseClient;
   final MessagingRepository _messagingRepository;
   final NotificationRepository _notificationRepository;
+
+  // ============================================
+  // EXISTING METHODS (Unchanged)
+  // ============================================
 
   Future<CheckoutTransactionResult> processRentalPayment({
     required RentalRequestModel rentalRequest,
@@ -142,6 +147,118 @@ class CheckoutRepository {
 
     return CheckoutTransactionResult(
       transactionId: purchaseId,
+      conversationId: conversationId,
+    );
+  }
+
+  // ============================================
+  // NEW METHOD: Share Hub Payment
+  // ============================================
+
+  Future<CheckoutTransactionResult> processShareHubPayment({
+    required String needId,
+    required String offerId,
+    required String buyerEmail,
+    required String sellerId,
+    required double amount,
+    required OfferType offerType,
+  }) async {
+    final user = _supabaseClient.auth.currentUser;
+    if (user == null) {
+      throw Exception('You must be signed in to complete this transaction.');
+    }
+
+    if (user.id == sellerId) {
+      throw Exception('You cannot transact with yourself.');
+    }
+
+    // Get need details for item_title
+    final needResponse = await _supabaseClient
+        .from('campus_needs')
+        .select('description')
+        .eq('id', needId)
+        .single();
+
+    final needDescription = needResponse['description'] as String? ?? 'Unknown need';
+
+    // Get offer details
+    final offerResponse = await _supabaseClient
+        .from('campus_need_offers')
+        .select('product_name')
+        .eq('id', offerId)
+        .single();
+
+    final productName = offerResponse['product_name'] as String? ?? 'Unknown product';
+
+    String transactionId;
+    String transactionType;
+
+    if (offerType == OfferType.sale) {
+      // Use purchases table for Sale
+      final purchaseData = {
+        'item_id': needId, // Using need_id as item_id reference
+        'buyer_id': user.id,
+        'seller_id': sellerId,
+        'price': amount,
+        'total_price': amount,
+        'status': 'completed',
+      };
+
+      final purchase = await _supabaseClient
+          .from('purchases')
+          .insert(purchaseData)
+          .select('id')
+          .single();
+      
+      transactionId = purchase['id'].toString();
+      transactionType = 'sale';
+    } else {
+      // Use rentals table for Rental
+      final rentalData = {
+        'item_id': needId,
+        'renter_id': user.id,
+        'owner_id': sellerId,
+        'borrower_id': user.id,
+        'lender_id': sellerId,
+        'start_date': DateTime.now().toIso8601String().split('T').first,
+        'end_date': DateTime.now().add(const Duration(days: 7)).toIso8601String().split('T').first,
+        'price': amount,
+        'total_price': amount,
+        'status': 'active',
+      };
+
+      final rental = await _supabaseClient
+          .from('rentals')
+          .insert(rentalData)
+          .select('id')
+          .single();
+      
+      transactionId = rental['id'].toString();
+      transactionType = 'rent';
+    }
+
+    // Create conversation
+    final conversationId = await _messagingRepository
+        .getOrCreateConversationWith(
+          otherUserId: sellerId,
+          itemId: needId,
+          itemTitle: productName,
+          transactionId: transactionId,
+          transactionType: transactionType,
+        );
+
+    // Send notification to seller
+    await _notificationRepository.createNotification(
+      userId: sellerId,
+      type: offerType == OfferType.sale ? 'purchase_received' : 'rental_request',
+      content: 'New ${offerType.displayName.toLowerCase()} request for $productName.',
+      actorId: user.id,
+      itemId: needId,
+      conversationId: conversationId,
+    );
+
+    return CheckoutTransactionResult(
+      transactionId: transactionId,
       conversationId: conversationId,
     );
   }

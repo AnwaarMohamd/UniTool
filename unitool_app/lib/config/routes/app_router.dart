@@ -11,6 +11,7 @@ import 'package:unitool_app/features/notifications/presentation/notifications_sc
 import 'package:unitool_app/features/onboarding/splash_screen.dart';
 import 'package:unitool_app/features/product_datails/ui/product_details_screen.dart';
 import 'package:unitool_app/features/share_hub/presentation/screens/share_hub_feed_screen.dart';
+import 'package:unitool_app/features/share_hub/presentation/screens/need_details_screen.dart';
 import 'package:unitool_app/features/share_hub/presentation/cubit/share_hub_cubit.dart';
 import 'package:unitool_app/features/share_hub/data/repositories/share_hub_repository_impl.dart';
 import 'package:unitool_app/features/share_hub/data/datasources/share_hub_remote_datasource.dart';
@@ -49,6 +50,19 @@ class AppRouter {
               ),
             )..loadRequests(),
             child: const ShareHubFeedScreen(),
+          ),
+        );
+
+      case '/needDetails':
+        final needId = settings.arguments as String? ?? '';
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => ShareHubCubit(
+              ShareHubRepositoryImpl(
+                ShareHubRemoteDataSource(),
+              ),
+            ),
+            child: NeedDetailsScreen(needId: needId),
           ),
         );
 

@@ -5,14 +5,14 @@ import 'package:unitool_app/core/theme/app_color.dart';
 class CategorySelector extends StatelessWidget {
   const CategorySelector({
     super.key,
-    required this.selectedCategories,
+    required this.selectedCategory,
     required this.categories,
-    required this.onCategoryToggled,
+    required this.onCategorySelected,
   });
 
-  final Set<String> selectedCategories;
+  final String? selectedCategory;
   final List<String> categories;
-  final ValueChanged<String> onCategoryToggled;
+  final ValueChanged<String?> onCategorySelected;
 
   IconData _iconForCategory(String category) {
     final catLower = category.toLowerCase().trim();
@@ -50,73 +50,78 @@ class CategorySelector extends StatelessWidget {
 
   bool _isSelected(String category) {
     if (category == 'All') {
-      return selectedCategories.isEmpty;
+      return selectedCategory == null || selectedCategory == 'All';
     }
-    return selectedCategories.contains(category);
+    return selectedCategory == category;
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 102,
+      height: 90,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
+        clipBehavior: Clip.none,
         itemCount: categories.length,
         itemBuilder: (context, index) {
           final category = categories[index];
           final isSelected = _isSelected(category);
 
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             child: GestureDetector(
-              onTap: () => onCategoryToggled(category),
-              child: SizedBox(
-                width: 72,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOut,
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isSelected
-                            ? AppColors.primary
-                            : const Color(0xFFE3F4F4),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.primary
-                              : Colors.white.withValues(alpha: 0.9),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
+                onTap: () => onCategorySelected(category),
+                child: AnimatedScale(
+                  scale: isSelected ? 1.05 : 1.0,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  child: SizedBox(
+                    width: 68,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
                             color: isSelected
-                                ? AppColors.primary.withValues(alpha: 0.25)
-                                : Colors.black.withValues(alpha: 0.04),
-                            blurRadius: isSelected ? 12 : 8,
-                            offset: const Offset(0, 5),
+                                ? AppColors.primary
+                                : const Color(0xFFE3F4F4),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : Colors.white.withValues(alpha: 0.9),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isSelected
+                                    ? AppColors.primary.withValues(alpha: 0.4)
+                                    : Colors.black.withValues(alpha: 0.04),
+                                blurRadius: isSelected ? 14 : 6,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
                       child: Icon(
                         _iconForCategory(category),
                         color: isSelected ? Colors.white : AppColors.primary,
-                        size: 24,
+                        size: 22,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected
@@ -128,6 +133,7 @@ class CategorySelector extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           );
         },
       ),

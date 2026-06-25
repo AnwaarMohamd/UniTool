@@ -14,15 +14,17 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
 
   @override
   Future<List<ShareHubRequest>> getRequests({
-    RequestType? type,
+    NeedPriority? priority,
     RequestStatus? status,
+    String? category,
     int limit = 20,
     int offset = 0,
   }) async {
     try {
       return await remoteDataSource.getRequests(
-        type: type,
+        priority: priority,
         status: status,
+        category: category,
         limit: limit,
         offset: offset,
       );
@@ -42,25 +44,15 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
 
   @override
   Future<ShareHubRequest> createRequest({
-    required String title,
     required String description,
-    required RequestType requestType,
-    required BudgetType budgetType,
-    required UrgencyLevel urgency,
+    required NeedPriority priority,
     required String category,
-    List<String> images = const [],
-    String? location,
   }) async {
     try {
       return await remoteDataSource.createRequest(
-        title: title,
         description: description,
-        requestType: requestType,
-        budgetType: budgetType,
-        urgency: urgency,
+        priority: priority,
         category: category,
-        images: images,
-        location: location,
       );
     } catch (e) {
       throw Exception('Repository: Failed to create request - $e');
@@ -141,19 +133,50 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
   @override
   Future<ShareHubOffer> createOffer({
     required String needId,
-    required String message,
-    double? proposedPrice,
-    String? proposedDuration,
+    required String productName,
+    required String productDescription,
+    required OfferType offerType,
+    double? price,
+    String? message,
+    List<String> productImages = const [],
   }) async {
     try {
       return await remoteDataSource.createOffer(
         needId: needId,
+        productName: productName,
+        productDescription: productDescription,
+        offerType: offerType,
+        price: price,
         message: message,
-        proposedPrice: proposedPrice,
-        proposedDuration: proposedDuration,
+        productImages: productImages,
       );
     } catch (e) {
       throw Exception('Repository: Failed to create offer - $e');
+    }
+  }
+
+  @override
+  Future<void> updateOffer({
+    required String offerId,
+    String? productName,
+    String? productDescription,
+    List<String>? productImages,
+    OfferType? offerType,
+    double? price,
+    String? message,
+  }) async {
+    try {
+      await remoteDataSource.updateOffer(
+        offerId: offerId,
+        productName: productName,
+        productDescription: productDescription,
+        productImages: productImages,
+        offerType: offerType,
+        price: price,
+        message: message,
+      );
+    } catch (e) {
+      throw Exception('Repository: Failed to update offer - $e');
     }
   }
 
@@ -172,6 +195,77 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
       await remoteDataSource.withdrawOffer(offerId);
     } catch (e) {
       throw Exception('Repository: Failed to withdraw offer - $e');
+    }
+  }
+
+  @override
+  Future<void> acceptOffer(String needId, String offerId) async {
+    try {
+      await remoteDataSource.acceptOffer(needId, offerId);
+    } catch (e) {
+      throw Exception('Repository: Failed to accept offer - $e');
+    }
+  }
+
+  // ============================================
+  // SAVED NEEDS OPERATIONS
+  // ============================================
+
+  @override
+  Future<void> saveNeed(String needId) async {
+    try {
+      await remoteDataSource.saveNeed(needId);
+    } catch (e) {
+      throw Exception('Repository: Failed to save need - $e');
+    }
+  }
+
+  @override
+  Future<void> unsaveNeed(String needId) async {
+    try {
+      await remoteDataSource.unsaveNeed(needId);
+    } catch (e) {
+      throw Exception('Repository: Failed to unsave need - $e');
+    }
+  }
+
+  @override
+  Future<List<ShareHubRequest>> getSavedNeeds() async {
+    try {
+      return await remoteDataSource.getSavedNeeds();
+    } catch (e) {
+      throw Exception('Repository: Failed to get saved needs - $e');
+    }
+  }
+
+  @override
+  Future<bool> isNeedSaved(String needId) async {
+    try {
+      return await remoteDataSource.isNeedSaved(needId);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ============================================
+  // REPORT OPERATIONS
+  // ============================================
+
+  @override
+  Future<void> reportNeed(String needId, String reason) async {
+    try {
+      await remoteDataSource.reportNeed(needId, reason);
+    } catch (e) {
+      throw Exception('Repository: Failed to report need - $e');
+    }
+  }
+
+  @override
+  Future<void> reportOffer(String offerId, String reason) async {
+    try {
+      await remoteDataSource.reportOffer(offerId, reason);
+    } catch (e) {
+      throw Exception('Repository: Failed to report offer - $e');
     }
   }
 

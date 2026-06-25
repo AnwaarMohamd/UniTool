@@ -104,7 +104,7 @@ class _AiChatPageState extends State<AiChatPage> {
               shape: BoxShape.circle,
             ),
             child: const Icon(
-              Remix.robot_2_fill,
+              Remix.sparkling_2_fill,
               color: AppColors.secondary,
               size: 22,
             ),

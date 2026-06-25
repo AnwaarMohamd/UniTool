@@ -13,7 +13,7 @@ class ItemCategories {
     'Sports Equipment',
     'Musical Instruments',
     'Power Tools',
-    'Other',
+    'other',
   ];
 
   static const List<String> conditions = [

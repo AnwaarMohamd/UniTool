@@ -12,9 +12,12 @@ class ShareHubState extends Equatable {
   final bool isCreatingOffer;
   final bool hasReachedMax;
   final String? error;
-  final RequestType? selectedTypeFilter;
+  final NeedPriority? selectedPriorityFilter;
   final RequestStatus? selectedStatusFilter;
   final String? selectedCategoryFilter;
+  final List<ShareHubRequest> savedNeeds;
+  final bool isLoadingSavedNeeds;
+  final bool isProcessingPayment;
 
   const ShareHubState({
     this.requests = const [],
@@ -28,9 +31,12 @@ class ShareHubState extends Equatable {
     this.isCreatingOffer = false,
     this.hasReachedMax = false,
     this.error,
-    this.selectedTypeFilter,
+    this.selectedPriorityFilter,
     this.selectedStatusFilter,
     this.selectedCategoryFilter,
+    this.savedNeeds = const [],
+    this.isLoadingSavedNeeds = false,
+    this.isProcessingPayment = false,
   });
 
   ShareHubState copyWith({
@@ -45,9 +51,12 @@ class ShareHubState extends Equatable {
     bool? isCreatingOffer,
     bool? hasReachedMax,
     String? error,
-    RequestType? selectedTypeFilter,
+    NeedPriority? selectedPriorityFilter,
     RequestStatus? selectedStatusFilter,
     String? selectedCategoryFilter,
+    List<ShareHubRequest>? savedNeeds,
+    bool? isLoadingSavedNeeds,
+    bool? isProcessingPayment,
   }) {
     return ShareHubState(
       requests: requests ?? this.requests,
@@ -61,9 +70,12 @@ class ShareHubState extends Equatable {
       isCreatingOffer: isCreatingOffer ?? this.isCreatingOffer,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       error: error ?? this.error,
-      selectedTypeFilter: selectedTypeFilter ?? this.selectedTypeFilter,
+      selectedPriorityFilter: selectedPriorityFilter ?? this.selectedPriorityFilter,
       selectedStatusFilter: selectedStatusFilter ?? this.selectedStatusFilter,
       selectedCategoryFilter: selectedCategoryFilter ?? this.selectedCategoryFilter,
+      savedNeeds: savedNeeds ?? this.savedNeeds,
+      isLoadingSavedNeeds: isLoadingSavedNeeds ?? this.isLoadingSavedNeeds,
+      isProcessingPayment: isProcessingPayment ?? this.isProcessingPayment,
     );
   }
 
@@ -80,8 +92,11 @@ class ShareHubState extends Equatable {
         isCreatingOffer,
         hasReachedMax,
         error,
-        selectedTypeFilter,
+        selectedPriorityFilter,
         selectedStatusFilter,
         selectedCategoryFilter,
+        savedNeeds,
+        isLoadingSavedNeeds,
+        isProcessingPayment,
       ];
 }

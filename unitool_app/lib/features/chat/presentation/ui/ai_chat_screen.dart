@@ -179,7 +179,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
-                    Remix.robot_2_fill,
+                    Remix.sparkling_2_fill,
                     color: Colors.white,
                     size: 20,
                   ),
@@ -234,7 +234,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                 ],
                               ),
                               child: const Icon(
-                                Remix.robot_2_fill,
+                                Remix.sparkling_2_fill,
                                 color: Colors.white,
                                 size: 60,
                               ),

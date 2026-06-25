@@ -21,11 +21,41 @@ class _AiAssistantFabState extends State<AiAssistantFab>
     with SingleTickerProviderStateMixin {
   bool _isExpanded = false;
   Timer? _collapseTimer;
+  late AnimationController _floatAnimationController;
+  late Animation<double> _floatAnimation;
+  late AnimationController _pulseAnimationController;
+  late Animation<double> _pulseAnimation;
 
   @override
   void initState() {
     super.initState();
     _isExpanded = widget.initiallyExpanded;
+    
+    // Floating animation
+    _floatAnimationController = AnimationController(
+      duration: const Duration(seconds: 2),
+      vsync: this,
+    )..repeat(reverse: true);
+    
+    _floatAnimation = Tween<double>(begin: -8.0, end: 8.0).animate(
+      CurvedAnimation(
+        parent: _floatAnimationController,
+        curve: Curves.easeInOut,
+      ),
+    );
+    
+    // Pulse animation
+    _pulseAnimationController = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    )..repeat(reverse: true);
+    
+    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
+      CurvedAnimation(
+        parent: _pulseAnimationController,
+        curve: Curves.easeInOut,
+      ),
+    );
     
     if (_isExpanded) {
       _startCollapseTimer();
@@ -58,6 +88,8 @@ class _AiAssistantFabState extends State<AiAssistantFab>
   @override
   void dispose() {
     _collapseTimer?.cancel();
+    _floatAnimationController.dispose();
+    _pulseAnimationController.dispose();
     super.dispose();
   }
 
@@ -85,6 +117,28 @@ class _AiAssistantFabState extends State<AiAssistantFab>
       ),
     );
   }
+  
+  Widget _buildFloatingButton() {
+    return AnimatedBuilder(
+      animation: _floatAnimation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _floatAnimation.value),
+          child: child,
+        );
+      },
+      child: AnimatedBuilder(
+        animation: _pulseAnimation,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _pulseAnimation.value,
+            child: child,
+          );
+        },
+        child: _buildCollapsedContent(),
+      ),
+    );
+  }
 
   Widget _buildCollapsedContent() {
     return Container(
@@ -102,7 +156,7 @@ class _AiAssistantFabState extends State<AiAssistantFab>
         alignment: Alignment.center,
         children: [
           const Icon(
-            Remix.robot_2_fill,
+            Remix.chat_1_fill,
             color: Colors.white,
             size: 24,
           ),
@@ -146,15 +200,15 @@ class _AiAssistantFabState extends State<AiAssistantFab>
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Remix.robot_2_fill,
+                  Remix.chat_1_fill,
                   color: Colors.white,
                   size: 18,
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
+              Text(
                 'Ask AI',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppColors.text,
@@ -163,9 +217,9 @@ class _AiAssistantFabState extends State<AiAssistantFab>
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'How can I help you today?',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               color: AppColors.grey,
             ),

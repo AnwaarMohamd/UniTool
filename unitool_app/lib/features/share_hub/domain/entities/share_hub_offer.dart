@@ -1,5 +1,28 @@
 import 'package:equatable/equatable.dart';
 
+enum OfferType {
+  sale,
+  rental;
+
+  String get displayName {
+    switch (this) {
+      case OfferType.sale:
+        return 'Sale';
+      case OfferType.rental:
+        return 'Rental';
+    }
+  }
+
+  String get toJson {
+    switch (this) {
+      case OfferType.sale:
+        return 'sale';
+      case OfferType.rental:
+        return 'rental';
+    }
+  }
+}
+
 enum OfferStatus {
   pending,
   accepted,
@@ -18,6 +41,19 @@ enum OfferStatus {
         return 'Withdrawn';
     }
   }
+
+  String get toJson {
+    switch (this) {
+      case OfferStatus.pending:
+        return 'pending';
+      case OfferStatus.accepted:
+        return 'accepted';
+      case OfferStatus.rejected:
+        return 'rejected';
+      case OfferStatus.withdrawn:
+        return 'withdrawn';
+    }
+  }
 }
 
 class ShareHubOffer extends Equatable {
@@ -26,10 +62,13 @@ class ShareHubOffer extends Equatable {
   final String userId;
   final String userName;
   final String userUniversity;
-  final String message;
+  final String productName;
+  final String productDescription;
+  final List<String> productImages;
+  final OfferType offerType;
+  final double? price;
+  final String? message;
   final OfferStatus status;
-  final double? proposedPrice;
-  final String? proposedDuration;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -39,10 +78,13 @@ class ShareHubOffer extends Equatable {
     required this.userId,
     required this.userName,
     required this.userUniversity,
-    required this.message,
+    required this.productName,
+    required this.productDescription,
+    this.productImages = const [],
+    required this.offerType,
+    this.price,
+    this.message,
     this.status = OfferStatus.pending,
-    this.proposedPrice,
-    this.proposedDuration,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -53,10 +95,13 @@ class ShareHubOffer extends Equatable {
     String? userId,
     String? userName,
     String? userUniversity,
+    String? productName,
+    String? productDescription,
+    List<String>? productImages,
+    OfferType? offerType,
+    double? price,
     String? message,
     OfferStatus? status,
-    double? proposedPrice,
-    String? proposedDuration,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -66,10 +111,13 @@ class ShareHubOffer extends Equatable {
       userId: userId ?? this.userId,
       userName: userName ?? this.userName,
       userUniversity: userUniversity ?? this.userUniversity,
+      productName: productName ?? this.productName,
+      productDescription: productDescription ?? this.productDescription,
+      productImages: productImages ?? this.productImages,
+      offerType: offerType ?? this.offerType,
+      price: price ?? this.price,
       message: message ?? this.message,
       status: status ?? this.status,
-      proposedPrice: proposedPrice ?? this.proposedPrice,
-      proposedDuration: proposedDuration ?? this.proposedDuration,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -82,10 +130,13 @@ class ShareHubOffer extends Equatable {
         userId,
         userName,
         userUniversity,
+        productName,
+        productDescription,
+        productImages,
+        offerType,
+        price,
         message,
         status,
-        proposedPrice,
-        proposedDuration,
         createdAt,
         updatedAt,
       ];

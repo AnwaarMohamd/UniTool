@@ -12,7 +12,7 @@ import 'package:unitool_app/features/home/presentation/widgets/share_hub_banner.
 import 'package:unitool_app/features/home/presentation/widgets/recently_added_section.dart';
 import 'package:unitool_app/features/home/presentation/widgets/campus_location_card.dart';
 import 'package:unitool_app/features/home/presentation/widgets/home_shimmer_loading.dart';
-import 'package:unitool_app/features/tools/presentation/widgets/home_header.dart';
+import 'package:unitool_app/features/home/presentation/widgets/premium_home_header.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.onBrowseTap});
@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      HomeHeader(
+                      PremiumHomeHeader(
                         onSearchChanged: (value) {
                           context.read<HomeCubit>().updateFilters(
                             searchTxt: value,
@@ -75,12 +75,32 @@ class HomeScreen extends StatelessWidget {
                           Navigator.pushNamed(context, '/notifications');
                         },
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
                       CategorySelector(
-                        selectedCategories: state.selectedCategories,
+                        selectedCategory: state.selectedCategories.isEmpty
+                            ? null
+                            : state.selectedCategories.first,
                         categories: state.categories,
-                        onCategoryToggled: (category) {
-                          context.read<HomeCubit>().toggleCategory(category);
+                        onCategorySelected: (category) {
+                          if (category == null || category == 'All') {
+                            // Show all items by clearing category filter
+                            context.read<HomeCubit>().updateFilters(
+                              categories: {},
+                            );
+                          } else {
+                            final current = state.selectedCategories;
+                            if (current.contains(category)) {
+                              // Deselect: return to All (clear filter)
+                              context.read<HomeCubit>().updateFilters(
+                                categories: {},
+                              );
+                            } else {
+                              // Select the category
+                              context.read<HomeCubit>().updateFilters(
+                                categories: {category},
+                              );
+                            }
+                          }
                         },
                       ),
                       ShareHubBanner(faculty: state.userFaculty),

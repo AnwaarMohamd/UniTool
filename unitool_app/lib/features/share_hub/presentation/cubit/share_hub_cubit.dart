@@ -16,8 +16,24 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   // REQUEST OPERATIONS
   // ============================================
 
+  Future<void> getRequestById(String requestId) async {
+    emit(state.copyWith(isLoading: true, error: null));
+    try {
+      final request = await repository.getRequestById(requestId);
+      emit(state.copyWith(
+        selectedRequest: request,
+        isLoading: false,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        error: e.toString(),
+        isLoading: false,
+      ));
+    }
+  }
+
   Future<void> loadRequests({
-    RequestType? type,
+    NeedPriority? priority,
     RequestStatus? status,
     bool refresh = true,
   }) async {
@@ -27,7 +43,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
     try {
       final requests = await repository.getRequests(
-        type: type,
+        priority: priority,
         status: status,
         limit: 20,
         offset: 0,
@@ -87,37 +103,22 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   }
 
   Future<void> createRequest({
-    required String title,
     required String description,
-    required RequestType requestType,
-    required BudgetType budgetType,
-    required UrgencyLevel urgency,
+    required NeedPriority priority,
     required String category,
-    List<String> images = const [],
-    String? location,
   }) async {
     try {
       debugPrint('=== CUBIT: createRequest() ENTERED ===');
-      debugPrint('Title: $title');
       debugPrint('Description: $description');
-      debugPrint('RequestType: $requestType (${requestType.displayName})');
-      debugPrint('BudgetType: $budgetType (${budgetType.displayName})');
-      debugPrint('Urgency: $urgency (${urgency.displayName})');
+      debugPrint('Priority: $priority (${priority.displayName})');
       debugPrint('Category: $category');
-      debugPrint('Images: $images');
-      debugPrint('Location: $location');
       
       emit(state.copyWith(isCreating: true, error: null));
 
       final request = await repository.createRequest(
-        title: title,
         description: description,
-        requestType: requestType,
-        budgetType: budgetType,
-        urgency: urgency,
+        priority: priority,
         category: category,
-        images: images,
-        location: location,
       );
 
       debugPrint('=== CUBIT: createRequest() SUCCESS ===');
@@ -229,18 +230,24 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
   Future<void> createOffer({
     required String needId,
-    required String message,
-    double? proposedPrice,
-    String? proposedDuration,
+    required String productName,
+    required String productDescription,
+    required OfferType offerType,
+    double? price,
+    String? message,
+    List<String> productImages = const [],
   }) async {
     try {
       emit(state.copyWith(isCreatingOffer: true, error: null));
 
       final offer = await repository.createOffer(
         needId: needId,
+        productName: productName,
+        productDescription: productDescription,
+        offerType: offerType,
+        price: price,
         message: message,
-        proposedPrice: proposedPrice,
-        proposedDuration: proposedDuration,
+        productImages: productImages,
       );
 
       emit(state.copyWith(
@@ -252,6 +259,47 @@ class ShareHubCubit extends Cubit<ShareHubState> {
         error: e.toString(),
         isCreatingOffer: false,
       ));
+    }
+  }
+
+  Future<void> updateOffer({
+    required String offerId,
+    String? productName,
+    String? productDescription,
+    List<String>? productImages,
+    OfferType? offerType,
+    double? price,
+    String? message,
+  }) async {
+    try {
+      await repository.updateOffer(
+        offerId: offerId,
+        productName: productName,
+        productDescription: productDescription,
+        productImages: productImages,
+        offerType: offerType,
+        price: price,
+        message: message,
+      );
+
+      // Update local state
+      final updatedOffers = state.offers.map((offer) {
+        if (offer.id == offerId) {
+          return offer.copyWith(
+            productName: productName ?? offer.productName,
+            productDescription: productDescription ?? offer.productDescription,
+            productImages: productImages ?? offer.productImages,
+            offerType: offerType ?? offer.offerType,
+            price: price ?? offer.price,
+            message: message ?? offer.message,
+          );
+        }
+        return offer;
+      }).toList();
+
+      emit(state.copyWith(offers: updatedOffers));
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
     }
   }
 
@@ -284,6 +332,40 @@ class ShareHubCubit extends Cubit<ShareHubState> {
       }).toList();
 
       emit(state.copyWith(offers: updatedOffers));
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> acceptOffer(String needId, String offerId) async {
+    try {
+      await repository.acceptOffer(needId, offerId);
+
+      // Update need status
+      final updatedRequests = state.requests.map((request) {
+        if (request.id == needId) {
+          return request.copyWith(
+            status: RequestStatus.accepted,
+            acceptedOfferId: offerId,
+          );
+        }
+        return request;
+      }).toList();
+
+      // Update offers - mark accepted offer and reject others
+      final updatedOffers = state.offers.map((offer) {
+        if (offer.id == offerId) {
+          return offer.copyWith(status: OfferStatus.accepted);
+        } else if (offer.needId == needId && offer.status == OfferStatus.pending) {
+          return offer.copyWith(status: OfferStatus.rejected);
+        }
+        return offer;
+      }).toList();
+
+      emit(state.copyWith(
+        requests: updatedRequests,
+        offers: updatedOffers,
+      ));
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -330,6 +412,83 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   }
 
   // ============================================
+  // SAVED NEEDS OPERATIONS
+  // ============================================
+
+  Future<void> loadSavedNeeds() async {
+    try {
+      emit(state.copyWith(isLoadingSavedNeeds: true, error: null));
+
+      final savedNeeds = await repository.getSavedNeeds();
+
+      emit(state.copyWith(
+        savedNeeds: savedNeeds,
+        isLoadingSavedNeeds: false,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        error: e.toString(),
+        isLoadingSavedNeeds: false,
+      ));
+    }
+  }
+
+  Future<void> saveNeed(String needId) async {
+    try {
+      await repository.saveNeed(needId);
+      
+      // Add to saved needs list if loaded
+      ShareHubRequest? need;
+      for (final request in state.requests) {
+        if (request.id == needId) {
+          need = request;
+          break;
+        }
+      }
+      
+      if (need != null) {
+        emit(state.copyWith(
+          savedNeeds: [need, ...state.savedNeeds],
+        ));
+      }
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> unsaveNeed(String needId) async {
+    try {
+      await repository.unsaveNeed(needId);
+      
+      // Remove from saved needs list
+      final updatedSavedNeeds = state.savedNeeds.where((r) => r.id != needId).toList();
+      emit(state.copyWith(savedNeeds: updatedSavedNeeds));
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  // ============================================
+  // REPORT OPERATIONS
+  // ============================================
+
+  Future<void> reportNeed(String needId, String reason) async {
+    try {
+      await repository.reportNeed(needId, reason);
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> reportOffer(String offerId, String reason) async {
+    try {
+      await repository.reportOffer(offerId, reason);
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  // ============================================
   // UTILITY METHODS
   // ============================================
 
@@ -349,73 +508,71 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   // FILTER OPERATIONS
   // ============================================
 
-  void setTypeFilter(RequestType? type) {
-    emit(state.copyWith(selectedTypeFilter: type));
-    _applyFilters();
+  void setPriorityFilter(NeedPriority? priority) {
+    debugPrint('=== CUBIT: setPriorityFilter ===');
+    debugPrint('New priority filter: ${priority?.displayName ?? "All"}');
+    emit(state.copyWith(selectedPriorityFilter: priority));
+    // Reload requests with new filter
+    _loadRequestsWithFilters();
   }
 
   void setStatusFilter(RequestStatus? status) {
+    debugPrint('=== CUBIT: setStatusFilter ===');
+    debugPrint('New status filter: ${status?.displayName ?? "All"}');
     emit(state.copyWith(selectedStatusFilter: status));
-    _applyFilters();
+    // Reload requests with new filter
+    _loadRequestsWithFilters();
   }
 
   void setCategoryFilter(String? category) {
+    debugPrint('=== CUBIT: setCategoryFilter ===');
+    debugPrint('New category filter: ${category ?? "All"}');
     emit(state.copyWith(selectedCategoryFilter: category));
-    _applyFilters();
+    // Reload requests with new filter
+    _loadRequestsWithFilters();
   }
-
-  void clearFilters() {
-    emit(state.copyWith(
-      selectedTypeFilter: null,
-      selectedStatusFilter: null,
-      selectedCategoryFilter: null,
-    ));
-    loadRequests();
-  }
-
-  Future<void> _applyFilters() async {
-    final type = state.selectedTypeFilter;
-    final status = state.selectedStatusFilter;
-    final category = state.selectedCategoryFilter;
-
-    // If no filters are selected, load all requests
-    if (type == null && status == null && (category == null || category.isEmpty)) {
-      await loadRequests();
-      return;
-    }
-
+  
+  Future<void> _loadRequestsWithFilters() async {
+    debugPrint('=== CUBIT: _loadRequestsWithFilters ===');
+    debugPrint('Priority: ${state.selectedPriorityFilter?.displayName ?? "All"}');
+    debugPrint('Status: ${state.selectedStatusFilter?.displayName ?? "All"}');
+    debugPrint('Category: ${state.selectedCategoryFilter ?? "All"}');
+    
     emit(state.copyWith(isLoading: true, error: null));
-
+    
     try {
-      // Start with type filter if selected
-      List<ShareHubRequest> filteredRequests;
-      if (type != null) {
-        filteredRequests = await repository.getRequests(type: type, limit: 100);
-      } else {
-        filteredRequests = await repository.getRequests(limit: 100);
-      }
+      final requests = await repository.getRequests(
+        priority: state.selectedPriorityFilter,
+        status: state.selectedStatusFilter,
+        category: state.selectedCategoryFilter,
+        limit: 20,
+        offset: 0,
+      );
 
-      // Apply status filter
-      if (status != null) {
-        filteredRequests = filteredRequests.where((r) => r.status == status).toList();
-      }
-
-      // Apply category filter
-      if (category != null && category.isNotEmpty) {
-        filteredRequests = filteredRequests.where((r) => r.category == category).toList();
-      }
-
+      debugPrint('Loaded ${requests.length} requests');
+      
       emit(state.copyWith(
-        requests: filteredRequests,
+        requests: requests,
         isLoading: false,
-        hasReachedMax: true,
+        hasReachedMax: requests.length < 20,
       ));
     } catch (e) {
+      debugPrint('Error loading filtered requests: $e');
       emit(state.copyWith(
         error: e.toString(),
         isLoading: false,
       ));
     }
+  }
+
+  void clearFilters() {
+    debugPrint('=== CUBIT: clearFilters ===');
+    emit(state.copyWith(
+      selectedPriorityFilter: null,
+      selectedStatusFilter: null,
+      selectedCategoryFilter: null,
+    ));
+    loadRequests();
   }
 
   List<String> getAvailableCategories() {
