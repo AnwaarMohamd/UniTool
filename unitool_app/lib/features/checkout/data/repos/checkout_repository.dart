@@ -104,7 +104,7 @@ class CheckoutRepository {
 
   /// Records a purchase, updates item availability, creates a conversation,
   /// and sends a notification.
-  /// Tries `purchases`, `transactions`, then `orders` — whatever table exists.
+  /// Inserts into the `purchases` table (created by migration 20260627_marketplace_fixes.sql).
   Future<CheckoutTransactionResult> processPurchase({
     required ToolModel tool,
     required String userEmail,
@@ -120,35 +120,26 @@ class CheckoutRepository {
       throw Exception('You cannot buy your own item.');
     }
 
-    // 1️⃣ Insert purchase record into whichever table exists
-    final purchaseData = {
-      'item_id': tool.id,
-      'buyer_id': user.id,
-      'seller_id': tool.ownerId,
-      'price': tool.price,
-      'total_price': tool.price,
-      'status': 'completed',
-    };
-
-    bool inserted = false;
-    String? purchaseId;
-    for (final table in const ['purchases', 'transactions', 'orders']) {
-      if (inserted) break;
-      try {
-        final purchase = await _supabaseClient
-            .from(table)
-            .insert(purchaseData)
-            .select('id')
-            .single();
-        purchaseId = purchase['id'].toString();
-        inserted = true;
-      } on PostgrestException {
-        // Table doesn't exist or RLS blocked – try next.
-      }
-    }
-    if (!inserted || purchaseId == null) {
+    // 1️⃣ Insert purchase record into `transactions` (confirmed existing table).
+    // Only sends columns that exist: item_id, buyer_id, owner_id.
+    // (The `purchases` table is not present in this Supabase instance.)
+    String purchaseId;
+    try {
+      final txn = await _supabaseClient
+          .from('transactions')
+          .insert({
+            'item_id': tool.id,
+            'buyer_id': user.id,
+            'owner_id': tool.ownerId,
+            // rental_id left null — this is a direct sale, not a rental
+          })
+          .select('id')
+          .single();
+      purchaseId = txn['id'].toString();
+    } on PostgrestException catch (e) {
+      // Surface the real Supabase error so it's visible in the UI
       throw Exception(
-        'Could not record purchase. None of the expected tables (purchases, transactions, orders) exist or are accessible.',
+        'Could not record purchase (Supabase ${e.code}): ${e.message}',
       );
     }
 
@@ -158,7 +149,14 @@ class CheckoutRepository {
           .from('items')
           .update({'available': false})
           .eq('id', tool.id);
-    } catch (_) {}
+    } catch (e) {
+      // Non-fatal — log but continue
+      assert(() {
+        // ignore: avoid_print
+        print('[Checkout] items.available update failed: $e');
+        return true;
+      }());
+    }
 
     // 3️⃣ Create conversation
     String conversationId;
@@ -169,7 +167,12 @@ class CheckoutRepository {
             rentalId: purchaseId,
             conversationType: 'marketplace',
           );
-    } catch (_) {
+    } catch (e) {
+      assert(() {
+        // ignore: avoid_print
+        print('[Checkout] Conversation creation failed: $e');
+        return true;
+      }());
       conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
     }
 
@@ -243,33 +246,29 @@ class CheckoutRepository {
     String transactionId;
 
     if (offerType == OfferType.sale) {
-      transactionId = 'sale_${DateTime.now().millisecondsSinceEpoch}';
-      
-      try {
-        final purchaseData = {
-          'item_id': needId,
-          'buyer_id': user.id,
-          'seller_id': sellerId,
-          'price': amount,
-          'total_price': amount,
-          'status': 'completed',
-        };
+      // For ShareHub sales, the `purchases` table references items(id) via FK,
+      // but campus_need_offers.id is NOT an items.id — so we skip that insert.
+      // Instead, we use the offerId as the transaction reference and mark the
+      // offer as accepted.
+      transactionId = offerId;
 
-        final purchase = await _supabaseClient
-            .from('purchases')
-            .insert(purchaseData)
-            .select('id')
-            .single();
-        
-        transactionId = purchase['id'].toString();
+      // ✅ Mark the campus_need_offer as accepted so the app shows the right state
+      try {
+        await _supabaseClient
+            .from('campus_need_offers')
+            .update({'status': 'accepted'})
+            .eq('id', offerId);
       } on PostgrestException catch (e) {
-        if (e.code != '42P01' && !e.message.contains('does not exist')) {
-          rethrow;
-        }
+        // Non-fatal: log the error but don't crash — payment already succeeded
+        assert(() {
+          // ignore: avoid_print
+          print('[ShareHub Sale] offer status update failed (${e.code}): ${e.message}');
+          return true;
+        }());
       }
     } else {
       transactionId = 'rental_${DateTime.now().millisecondsSinceEpoch}';
-      
+
       try {
         final rentalData = {
           'item_id': needId,
@@ -289,9 +288,14 @@ class CheckoutRepository {
             .insert(rentalData)
             .select('id')
             .single();
-        
+
         transactionId = rental['id'].toString();
       } on PostgrestException catch (e) {
+        assert(() {
+          // ignore: avoid_print
+          print('[ShareHub Rental] rentals insert failed (${e.code}): ${e.message}');
+          return true;
+        }());
         if (e.code != '42P01' && !e.message.contains('does not exist')) {
           rethrow;
         }

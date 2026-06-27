@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,6 +25,19 @@ void main() async {
     anonKey: AppStrings.supabaseKey,
   );
   DependencyInjection.init();
+
+  // Suppress the spurious "KeyUpEvent dispatched but key not pressed" assertion
+  // that Android fires for the hardware Go Back button (Flutter engine quirk).
+  // See: https://github.com/flutter/flutter/issues/142407
+  final originalOnError = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    if (details.exceptionAsString().contains('_pressedKeys.containsKey')) {
+      // Ignore — this is an Android back-button key-tracking mismatch in the
+      // Flutter engine, not an app bug.
+      return;
+    }
+    originalOnError?.call(details);
+  };
 
   runApp(const UniToolApp());
 }
