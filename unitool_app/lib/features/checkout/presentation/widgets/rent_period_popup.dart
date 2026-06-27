@@ -136,6 +136,7 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                     context,
                                     MaterialPageRoute(
                                       builder: (_) => StripeCheckoutScreen(
+                                        isPurchase: false,
                                         tool: tool,
                                         rentalRequest: request,
                                         totalDue: totalDue,

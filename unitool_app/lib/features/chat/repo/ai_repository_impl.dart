@@ -123,19 +123,17 @@ class AiRepositoryImpl implements AiRepository {
         if (chunk.choices.isNotEmpty) {
           final choice = chunk.choices.first;
           final delta = choice.delta;
-          if (delta != null) {
-            final contentList = delta.content;
-            if (contentList != null && contentList.isNotEmpty) {
-              // Safely extract text from each content item
-              for (final item in contentList) {
-                final text = item?.text;
-                if (text != null && text.isNotEmpty) {
-                  chunkText += text;
-                }
+          final contentList = delta.content;
+          if (contentList != null && contentList.isNotEmpty) {
+            // Safely extract text from each content item
+            for (final item in contentList) {
+              final text = item?.text;
+              if (text != null && text.isNotEmpty) {
+                chunkText += text;
               }
             }
           }
-        }
+                }
       } catch (e) {
         // If any parsing fails, skip this chunk
         continue;

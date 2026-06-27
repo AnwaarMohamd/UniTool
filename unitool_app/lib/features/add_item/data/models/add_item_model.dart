@@ -13,6 +13,8 @@ class AddItemModel {
     this.rentalPeriod = 'Per Day',
     this.availabilityDate,
     this.location = '',
+    this.latitude,
+    this.longitude,
     this.listingType = 'rent',
   });
 
@@ -27,6 +29,8 @@ class AddItemModel {
   String rentalPeriod;
   DateTime? availabilityDate;
   String location;
+  double? latitude;
+  double? longitude;
   String listingType;
 
   bool get isForRent => listingType == 'rent';
@@ -48,6 +52,8 @@ class AddItemModel {
       'rental_period': isForRent ? rentalPeriod.trim() : 'sale_only',
       'availability_date': availabilityDate?.toIso8601String().split('T').first,
       'location': location.trim(),
+      'latitude': latitude,
+      'longitude': longitude,
       'deposit': isForRent ? deposit : null,
       'image_paths': [...existingImageUrls, ...uploadedImagePaths],
     };

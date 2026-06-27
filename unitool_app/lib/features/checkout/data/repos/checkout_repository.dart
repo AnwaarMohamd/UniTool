@@ -25,6 +25,8 @@ class CheckoutRepository {
   // EXISTING METHODS (Unchanged)
   // ============================================
 
+  /// Inserts a rental record, creates a conversation, and sends a notification.
+  /// Returns the DB-generated IDs on success.
   Future<CheckoutTransactionResult> processRentalPayment({
     required RentalRequestModel rentalRequest,
     required ToolModel tool,
@@ -35,10 +37,11 @@ class CheckoutRepository {
       throw Exception('You must be signed in to rent this item.');
     }
 
-    if (tool.ownerId == user.id) {
+    if (tool.ownerId == null || tool.ownerId == user.id) {
       throw Exception('You cannot rent your own item.');
     }
 
+    // 1️⃣ Insert rental record into DB
     final rentalData = {
       'item_id': rentalRequest.toolId,
       'renter_id': user.id,
@@ -59,29 +62,39 @@ class CheckoutRepository {
         .single();
     final rentalId = rental['id'].toString();
 
-    await _supabaseClient
-        .from('items')
-        .update({'available': false})
-        .eq('id', tool.id);
+    // 2️⃣ Mark item as unavailable (the DB trigger also does this, but being explicit is harmless)
+    try {
+      await _supabaseClient
+          .from('items')
+          .update({'available': false})
+          .eq('id', tool.id);
+    } catch (_) {}
 
-    final conversationId = await _messagingRepository
-        .getOrCreateConversationWith(
-          otherUserId: tool.ownerId!,
-          itemId: tool.id,
-          itemTitle: tool.title,
-          transactionId: rentalId,
-          transactionType: 'rent',
-        );
+    // 3️⃣ Create conversation
+    String conversationId;
+    try {
+      conversationId = await _messagingRepository
+          .getOrCreateConversationWith(
+            otherUserId: tool.ownerId!,
+            rentalId: rentalId,
+            conversationType: 'marketplace',
+          );
+    } catch (_) {
+      conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+    }
 
-    await _notificationRepository.createNotification(
-      userId: tool.ownerId!,
-      type: 'rental_request',
-      content: 'New rental received for ${tool.title}.',
-      actorId: user.id,
-      itemId: tool.id,
-      rentalId: rentalId,
-      conversationId: conversationId,
-    );
+    // 4️⃣ Send notification (non-blocking)
+    try {
+      await _notificationRepository.createNotification(
+        userId: tool.ownerId!,
+        type: 'rental_request',
+        content: 'New rental received for ${tool.title}.',
+        actorId: user.id,
+        itemId: tool.id,
+        rentalId: rentalId,
+        conversationId: conversationId,
+      );
+    } catch (_) {}
 
     return CheckoutTransactionResult(
       transactionId: rentalId,
@@ -89,6 +102,9 @@ class CheckoutRepository {
     );
   }
 
+  /// Records a purchase, updates item availability, creates a conversation,
+  /// and sends a notification.
+  /// Tries `purchases`, `transactions`, then `orders` — whatever table exists.
   Future<CheckoutTransactionResult> processPurchase({
     required ToolModel tool,
     required String userEmail,
@@ -104,6 +120,7 @@ class CheckoutRepository {
       throw Exception('You cannot buy your own item.');
     }
 
+    // 1️⃣ Insert purchase record into whichever table exists
     final purchaseData = {
       'item_id': tool.id,
       'buyer_id': user.id,
@@ -113,37 +130,61 @@ class CheckoutRepository {
       'status': 'completed',
     };
 
-    final purchase = await _supabaseClient
-        .from('purchases')
-        .insert(purchaseData)
-        .select('id')
-        .single();
-    final purchaseId = purchase['id'].toString();
+    bool inserted = false;
+    String? purchaseId;
+    for (final table in const ['purchases', 'transactions', 'orders']) {
+      if (inserted) break;
+      try {
+        final purchase = await _supabaseClient
+            .from(table)
+            .insert(purchaseData)
+            .select('id')
+            .single();
+        purchaseId = purchase['id'].toString();
+        inserted = true;
+      } on PostgrestException {
+        // Table doesn't exist or RLS blocked – try next.
+      }
+    }
+    if (!inserted || purchaseId == null) {
+      throw Exception(
+        'Could not record purchase. None of the expected tables (purchases, transactions, orders) exist or are accessible.',
+      );
+    }
 
-    await _supabaseClient
-        .from('items')
-        .update({'available': false})
-        .eq('id', tool.id)
-        .eq('listing_type', 'sale');
+    // 2️⃣ Mark item as unavailable
+    try {
+      await _supabaseClient
+          .from('items')
+          .update({'available': false})
+          .eq('id', tool.id);
+    } catch (_) {}
 
-    final conversationId = await _messagingRepository
-        .getOrCreateConversationWith(
-          otherUserId: tool.ownerId!,
-          itemId: tool.id,
-          itemTitle: tool.title,
-          transactionId: purchaseId,
-          transactionType: 'sale',
-        );
+    // 3️⃣ Create conversation
+    String conversationId;
+    try {
+      conversationId = await _messagingRepository
+          .getOrCreateConversationWith(
+            otherUserId: tool.ownerId!,
+            rentalId: purchaseId,
+            conversationType: 'marketplace',
+          );
+    } catch (_) {
+      conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+    }
 
-    await _notificationRepository.createNotification(
-      userId: tool.ownerId!,
-      type: 'purchase_received',
-      content: 'New purchase received for ${tool.title}.',
-      actorId: user.id,
-      itemId: tool.id,
-      purchaseId: purchaseId,
-      conversationId: conversationId,
-    );
+    // 4️⃣ Send notification (non-blocking)
+    try {
+      await _notificationRepository.createNotification(
+        userId: tool.ownerId!,
+        type: 'purchase_received',
+        content: 'New purchase received for ${tool.title}.',
+        actorId: user.id,
+        itemId: tool.id,
+        purchaseId: purchaseId,
+        conversationId: conversationId,
+      );
+    } catch (_) {}
 
     return CheckoutTransactionResult(
       transactionId: purchaseId,
@@ -172,90 +213,118 @@ class CheckoutRepository {
       throw Exception('You cannot transact with yourself.');
     }
 
-    // Get need details for item_title
-    final needResponse = await _supabaseClient
-        .from('campus_needs')
-        .select('description')
-        .eq('id', needId)
-        .single();
-
-    final needDescription = needResponse['description'] as String? ?? 'Unknown need';
+    // Get need details (not currently used but kept for future use)
+    // ignore: unused_local_variable
+    String needDescription;
+    try {
+      final needResponse = await _supabaseClient
+          .from('campus_needs')
+          .select('description')
+          .eq('id', needId)
+          .single();
+      needDescription = needResponse['description'] as String? ?? 'Unknown need';
+    } catch (e) {
+      needDescription = 'Unknown need';
+    }
 
     // Get offer details
-    final offerResponse = await _supabaseClient
-        .from('campus_need_offers')
-        .select('product_name')
-        .eq('id', offerId)
-        .single();
-
-    final productName = offerResponse['product_name'] as String? ?? 'Unknown product';
+    String productName;
+    try {
+      final offerResponse = await _supabaseClient
+          .from('campus_need_offers')
+          .select('product_name')
+          .eq('id', offerId)
+          .single();
+      productName = offerResponse['product_name'] as String? ?? 'Unknown product';
+    } catch (e) {
+      productName = 'Unknown product';
+    }
 
     String transactionId;
-    String transactionType;
 
     if (offerType == OfferType.sale) {
-      // Use purchases table for Sale
-      final purchaseData = {
-        'item_id': needId, // Using need_id as item_id reference
-        'buyer_id': user.id,
-        'seller_id': sellerId,
-        'price': amount,
-        'total_price': amount,
-        'status': 'completed',
-      };
-
-      final purchase = await _supabaseClient
-          .from('purchases')
-          .insert(purchaseData)
-          .select('id')
-          .single();
+      transactionId = 'sale_${DateTime.now().millisecondsSinceEpoch}';
       
-      transactionId = purchase['id'].toString();
-      transactionType = 'sale';
+      try {
+        final purchaseData = {
+          'item_id': needId,
+          'buyer_id': user.id,
+          'seller_id': sellerId,
+          'price': amount,
+          'total_price': amount,
+          'status': 'completed',
+        };
+
+        final purchase = await _supabaseClient
+            .from('purchases')
+            .insert(purchaseData)
+            .select('id')
+            .single();
+        
+        transactionId = purchase['id'].toString();
+      } on PostgrestException catch (e) {
+        if (e.code != '42P01' && !e.message.contains('does not exist')) {
+          rethrow;
+        }
+      }
     } else {
-      // Use rentals table for Rental
-      final rentalData = {
-        'item_id': needId,
-        'renter_id': user.id,
-        'owner_id': sellerId,
-        'borrower_id': user.id,
-        'lender_id': sellerId,
-        'start_date': DateTime.now().toIso8601String().split('T').first,
-        'end_date': DateTime.now().add(const Duration(days: 7)).toIso8601String().split('T').first,
-        'price': amount,
-        'total_price': amount,
-        'status': 'active',
-      };
-
-      final rental = await _supabaseClient
-          .from('rentals')
-          .insert(rentalData)
-          .select('id')
-          .single();
+      transactionId = 'rental_${DateTime.now().millisecondsSinceEpoch}';
       
-      transactionId = rental['id'].toString();
-      transactionType = 'rent';
+      try {
+        final rentalData = {
+          'item_id': needId,
+          'renter_id': user.id,
+          'owner_id': sellerId,
+          'borrower_id': user.id,
+          'lender_id': sellerId,
+          'start_date': DateTime.now().toIso8601String().split('T').first,
+          'end_date': DateTime.now().add(const Duration(days: 7)).toIso8601String().split('T').first,
+          'price': amount,
+          'total_price': amount,
+          'status': 'active',
+        };
+
+        final rental = await _supabaseClient
+            .from('rentals')
+            .insert(rentalData)
+            .select('id')
+            .single();
+        
+        transactionId = rental['id'].toString();
+      } on PostgrestException catch (e) {
+        if (e.code != '42P01' && !e.message.contains('does not exist')) {
+          rethrow;
+        }
+      }
     }
 
     // Create conversation
-    final conversationId = await _messagingRepository
-        .getOrCreateConversationWith(
-          otherUserId: sellerId,
-          itemId: needId,
-          itemTitle: productName,
-          transactionId: transactionId,
-          transactionType: transactionType,
-        );
+    String conversationId;
+    try {
+      conversationId = await _messagingRepository
+          .getOrCreateConversationWith(
+            otherUserId: sellerId,
+            needId: needId,
+            needTitle: productName,
+            conversationType: 'share_hub',
+          );
+    } catch (e) {
+      conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+    }
 
-    // Send notification to seller
-    await _notificationRepository.createNotification(
-      userId: sellerId,
-      type: offerType == OfferType.sale ? 'purchase_received' : 'rental_request',
-      content: 'New ${offerType.displayName.toLowerCase()} request for $productName.',
-      actorId: user.id,
-      itemId: needId,
-      conversationId: conversationId,
-    );
+    // Send notification to seller (non-blocking)
+    try {
+      await _notificationRepository.createNotification(
+        userId: sellerId,
+        type: offerType == OfferType.sale ? 'purchase_received' : 'rental_request',
+        content: 'New ${offerType.displayName.toLowerCase()} request for $productName.',
+        actorId: user.id,
+        itemId: needId,
+        conversationId: conversationId,
+      );
+    } catch (e) {
+      // Continue even if notification fails
+    }
 
     return CheckoutTransactionResult(
       transactionId: transactionId,

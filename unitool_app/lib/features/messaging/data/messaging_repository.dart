@@ -12,12 +12,9 @@ class MessagingRepository {
   MessagingRepository({
     SupabaseClient? supabase,
     NotificationRepository? notificationRepository,
-  }) : _supabase = supabase ?? Supabase.instance.client,
-      _notificationRepository =
-          notificationRepository ?? NotificationRepository();
+  }) : _supabase = supabase ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
-  final NotificationRepository _notificationRepository;
   static final Map<String, List<ConversationSummary>> _memoryCache = {};
   static const String _cachePrefix = 'conversation_summaries_';
 
@@ -50,12 +47,15 @@ class MessagingRepository {
     return cached;
   }
 
+  /// Create or get a conversation
+  /// For Marketplace: pass rentalId (from rentals table)
+  /// For Share Hub: pass needId (from campus_needs)
   Future<String> getOrCreateConversationWith({
     required String otherUserId,
-    required String itemId,
-    required String itemTitle,
-    String? transactionId,
-    String transactionType = 'rent',
+    String? needId,
+    String? rentalId,
+    String? needTitle,
+    String conversationType = 'marketplace',
   }) async {
     final userId = currentUserId;
     if (userId == null) {
@@ -65,39 +65,42 @@ class MessagingRepository {
       throw Exception('You cannot message yourself.');
     }
 
-    final existing = await _findConversation(
-      userId,
-      otherUserId,
-      itemId: itemId,
-      rentalId: transactionType == 'rent' ? transactionId : null,
-      purchaseId: transactionType == 'sale' ? transactionId : null,
-    );
-    if (existing != null) return existing;
+    // Ensure consistent user ordering (user_1_id < user_2_id)
+    final user1 = userId.compareTo(otherUserId) < 0 ? userId : otherUserId;
+    final user2 = userId.compareTo(otherUserId) < 0 ? otherUserId : userId;
 
-    final conversation = await _insertConversation(
-      itemId: itemId,
-      transactionId: transactionId,
-      transactionType: transactionType,
-    );
-    final conversationId = conversation['id'].toString();
+    // Try to find existing conversation
+    final existing = await _supabase
+        .from('conversations')
+        .select('id')
+        .eq('user_1_id', user1)
+        .eq('user_2_id', user2)
+        .maybeSingle();
 
-    await _supabase.from('conversation_participants').insert([
-      {'conversation_id': conversationId, 'user_id': userId},
-      {'conversation_id': conversationId, 'user_id': otherUserId},
-    ]);
+    if (existing != null && existing['id'] != null) {
+      return existing['id'].toString();
+    }
 
-    await _notificationRepository.createNotification(
-      userId: otherUserId,
-      type: 'conversation_started',
-      content: 'A conversation was started about $itemTitle.',
-      actorId: userId,
-      itemId: itemId,
-      rentalId: transactionType == 'rent' ? transactionId : null,
-      purchaseId: transactionType == 'sale' ? transactionId : null,
-      conversationId: conversationId,
-    );
+    // Create new conversation
+    final payload = <String, dynamic>{
+      'user_1_id': user1,
+      'user_2_id': user2,
+      'type': conversationType,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
 
-    return conversationId;
+    // Add need_id for Share Hub conversations
+    if (needId != null && conversationType == 'share_hub') {
+      payload['need_id'] = needId;
+    }
+
+    final conversation = await _supabase
+        .from('conversations')
+        .insert(payload)
+        .select('id')
+        .single();
+
+    return conversation['id'].toString();
   }
 
   Stream<List<ChatMessage>> watchMessages(String conversationId) {
@@ -136,24 +139,16 @@ class MessagingRepository {
       'attachment_type': attachmentType,
       'status': 'sent',
     });
+
+    // Update conversation's last_message and updated_at
     await _supabase
         .from('conversations')
-        .update({'updated_at': DateTime.now().toIso8601String()})
+        .update({
+          'last_message': trimmed.isEmpty ? (attachmentType == 'image' ? '📷 Photo' : '📎 File') : trimmed,
+          'last_message_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        })
         .eq('id', conversationId);
-
-    final otherUserId = await _otherParticipantId(conversationId, senderId);
-    if (otherUserId != null) {
-      final preview = attachmentUrl != null
-          ? 'Sent an attachment'
-          : 'New message: $trimmed';
-      await _notificationRepository.createNotification(
-        userId: otherUserId,
-        type: 'new_message',
-        content: preview,
-        actorId: senderId,
-        conversationId: conversationId,
-      );
-    }
   }
 
   Future<String> uploadChatAttachment({
@@ -200,29 +195,23 @@ class MessagingRepository {
     final userId = currentUserId;
     if (userId == null) return const [];
 
-    final participantRows = await _supabase
-        .from('conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', userId);
-    final conversationIds = (participantRows as List)
-        .map((row) => (row as Map)['conversation_id']?.toString())
-        .whereType<String>()
-        .toList();
-    if (conversationIds.isEmpty) return const [];
+    // Fetch conversations where current user is either user_1 or user_2
+    final conversations = await _supabase
+        .from('conversations')
+        .select()
+        .or('user_1_id.eq.$userId,user_2_id.eq.$userId')
+        .order('updated_at', ascending: false);
 
-    final summaries = (await Future.wait(
-      conversationIds.map((conversationId) {
-        return _fetchConversationSummaryForUser(conversationId, userId);
-      }),
-    ))
-        .whereType<ConversationSummary>()
-        .toList(growable: false);
+    if (conversations.isEmpty) return const [];
 
-    summaries.sort((a, b) {
-      final aDate = a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bDate = b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bDate.compareTo(aDate);
-    });
+    final summaries = <ConversationSummary>[];
+    for (final conv in conversations as List) {
+      final summary = await _buildConversationSummary(conv, userId);
+      if (summary != null) {
+        summaries.add(summary);
+      }
+    }
+
     await _saveConversationCache(userId, summaries);
     return summaries;
   }
@@ -233,35 +222,46 @@ class MessagingRepository {
     final userId = currentUserId;
     if (userId == null) return null;
 
-    return _fetchConversationSummaryForUser(conversationId, userId);
+    final conv = await _supabase
+        .from('conversations')
+        .select()
+        .eq('id', conversationId)
+        .maybeSingle();
+
+    if (conv == null) return null;
+    return await _buildConversationSummary(conv, userId);
   }
 
-  Future<ConversationSummary?> _fetchConversationSummaryForUser(
-    String conversationId,
+  Future<ConversationSummary?> _buildConversationSummary(
+    Map<String, dynamic> conv,
     String userId,
   ) async {
-    final participantIds = await _participantIds(conversationId);
-    if (!participantIds.contains(userId)) return null;
+    final conversationId = conv['id']?.toString();
+    if (conversationId == null) return null;
 
-    String? otherId;
-    for (final participantId in participantIds) {
-      if (participantId != userId) {
-        otherId = participantId;
-        break;
-      }
-    }
-    if (otherId == null) return null;
+    // Determine the other participant
+    final user1Id = conv['user_1_id']?.toString();
+    final user2Id = conv['user_2_id']?.toString();
+    final otherUserId = user1Id == userId ? user2Id : user1Id;
 
-    final profile = await _profileFor(otherId);
+    if (otherUserId == null) return null;
+
+    // Fetch participant profile
+    final profile = await _profileFor(otherUserId);
+
+    // Fetch last message
     final messages = await _supabase
         .from('messages')
         .select()
         .eq('conversation_id', conversationId)
         .order('created_at', ascending: false)
         .limit(1);
+
     final lastMessage = (messages as List).isEmpty
         ? null
         : Map<String, dynamic>.from(messages.first as Map);
+
+    // Count unread messages
     final unreadRows = await _supabase
         .from('messages')
         .select('id')
@@ -269,9 +269,35 @@ class MessagingRepository {
         .neq('sender_id', userId)
         .neq('status', 'read');
 
+    // Fetch product info based on conversation type
+    ProductChatInfo? productInfo;
+    final convType = conv['type']?.toString() ?? 'marketplace';
+
+    if (convType == 'share_hub') {
+      // Share Hub conversation - fetch from campus_needs
+      final needId = conv['need_id']?.toString();
+      if (needId != null) {
+        productInfo = await _fetchNeedInfo(needId);
+      }
+    } else {
+      // Marketplace conversation - fetch from rentals/items
+      final needOffer = await _supabase
+          .from('need_offers')
+          .select('rental_id, offer_type, price')
+          .eq('conversation_id', conversationId)
+          .maybeSingle();
+
+      if (needOffer != null) {
+        final rentalId = needOffer['rental_id']?.toString();
+        if (rentalId != null) {
+          productInfo = await _fetchRentalInfo(rentalId, needOffer);
+        }
+      }
+    }
+
     return ConversationSummary(
       id: conversationId,
-      participantId: otherId,
+      participantId: otherUserId,
       participantName: profile['full_name']?.toString() ?? 'Student',
       participantAvatar:
           profile['avatar_url']?.toString() ??
@@ -281,28 +307,116 @@ class MessagingRepository {
           DateTime.tryParse(lastMessage?['created_at']?.toString() ?? '')
               ?.toLocal(),
       unreadCount: (unreadRows as List).length,
+      productChatInfo: productInfo,
     );
+  }
+
+  Future<ProductChatInfo?> _fetchNeedInfo(String needId) async {
+    try {
+      final need = await _supabase
+          .from('campus_needs')
+          .select('title, description, images, priority')
+          .eq('id', needId)
+          .maybeSingle();
+
+      if (need == null) return null;
+
+      return ProductChatInfo(
+        productName: need['title']?.toString() ?? 'Need',
+        productPrice: 0.0,
+        productImage: (need['images'] as List?)?.firstOrNull?.toString(),
+        offerType: need['priority']?.toString(),
+      );
+    } on PostgrestException catch (e) {
+      if (e.code != '42P01' && !e.message.contains('does not exist')) {
+        rethrow;
+      }
+      return null;
+    }
+  }
+
+  Future<ProductChatInfo?> _fetchRentalInfo(
+    String rentalId,
+    Map<String, dynamic> needOffer,
+  ) async {
+    try {
+      final rental = await _supabase
+          .from('rentals')
+          .select('item_id, price, start_date, end_date')
+          .eq('id', rentalId)
+          .maybeSingle();
+
+      if (rental == null) return null;
+
+      final itemId = rental['item_id']?.toString();
+      if (itemId == null) return null;
+
+      // Fetch item details
+      final item = await _supabase
+          .from('items')
+          .select('name, price, images, type')
+          .eq('id', itemId)
+          .maybeSingle();
+
+      if (item == null) return null;
+
+      return ProductChatInfo(
+        productName: item['name']?.toString() ?? 'Item',
+        productPrice: (item['price'] is num) ? (item['price'] as num).toDouble() : 0.0,
+        productImage: (item['images'] as List?)?.firstOrNull?.toString(),
+        offerType: needOffer['offer_type']?.toString() ?? 'Rental',
+      );
+    } on PostgrestException catch (e) {
+      if (e.code != '42P01' && !e.message.contains('does not exist')) {
+        rethrow;
+      }
+      return null;
+    }
   }
 
   Future<ConversationSummary?> findConversationSummary({
     required String otherUserId,
-    String? itemId,
+    String? needId,
     String? rentalId,
-    String? purchaseId,
   }) async {
     final userId = currentUserId;
     if (userId == null) return null;
 
-    final conversationId = await _findConversation(
-      userId,
-      otherUserId,
-      itemId: itemId,
-      rentalId: rentalId,
-      purchaseId: purchaseId,
-    );
+    // Ensure consistent user ordering
+    final user1 = userId.compareTo(otherUserId) < 0 ? userId : otherUserId;
+    final user2 = userId.compareTo(otherUserId) < 0 ? otherUserId : userId;
+
+    // Find conversation between these two users
+    final conv = await _supabase
+        .from('conversations')
+        .select()
+        .eq('user_1_id', user1)
+        .eq('user_2_id', user2)
+        .maybeSingle();
+
+    if (conv == null) return null;
+
+    final conversationId = conv['id']?.toString();
     if (conversationId == null) return null;
 
-    return fetchConversationSummary(conversationId);
+    // Verify the conversation matches the requested context
+    final convType = conv['type']?.toString() ?? 'marketplace';
+    
+    if (convType == 'share_hub' && needId != null) {
+      final convNeedId = conv['need_id']?.toString();
+      if (convNeedId != needId) return null;
+    } else if (convType == 'marketplace' && rentalId != null) {
+      // Check if this conversation is linked to the rental
+      final needOffer = await _supabase
+          .from('need_offers')
+          .select('id')
+          .eq('conversation_id', conversationId)
+          .eq('rental_id', rentalId)
+          .maybeSingle();
+      if (needOffer == null) return null;
+    }
+
+    return await fetchConversationSummary(conversationId);
   }
 
   Stream<List<ConversationSummary>> watchConversations() async* {
@@ -321,10 +435,27 @@ class MessagingRepository {
     }
 
     yield* _supabase
+        .from('conversations')
+        .stream(primaryKey: ['id'])
+        .asyncMap((_) => fetchConversations());
+  }
+
+  Stream<ConversationSummary?> watchConversationSummary(String conversationId) async* {
+    final userId = currentUserId;
+    if (userId == null) {
+      yield null;
+      return;
+    }
+
+    // Emit initial value
+    yield await fetchConversationSummary(conversationId);
+
+    // Listen for message changes and emit updated summary
+    yield* _supabase
         .from('messages')
         .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false)
-        .asyncMap((_) => fetchConversations());
+        .eq('conversation_id', conversationId)
+        .asyncMap((_) => fetchConversationSummary(conversationId));
   }
 
   Future<void> _saveConversationCache(
@@ -350,95 +481,12 @@ class MessagingRepository {
       if (a.id != b.id ||
           a.lastMessage != b.lastMessage ||
           a.lastMessageAt != b.lastMessageAt ||
-          a.unreadCount != b.unreadCount) {
+          a.unreadCount != b.unreadCount ||
+          a.productChatInfo?.productName != b.productChatInfo?.productName) {
         return false;
       }
     }
     return true;
-  }
-
-  Future<String?> _findConversation(
-    String userId,
-    String otherUserId, {
-    String? itemId,
-    String? rentalId,
-    String? purchaseId,
-  }) async {
-    final rows = await _supabase
-        .from('conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', userId);
-    for (final row in rows as List) {
-      final typedRow = row as Map;
-      final conversationId = typedRow['conversation_id']?.toString();
-      if (conversationId == null) continue;
-      final participants = await _supabase
-          .from('conversation_participants')
-          .select('user_id')
-          .eq('conversation_id', conversationId);
-      final ids = (participants as List)
-          .map((participant) => (participant as Map)['user_id']?.toString())
-          .whereType<String>()
-          .toSet();
-      if (ids.contains(userId) && ids.contains(otherUserId)) {
-        if (itemId != null || rentalId != null || purchaseId != null) {
-          final conversation = await _conversationMetadata(conversationId);
-          final matchesItem =
-              itemId == null || conversation['item_id']?.toString() == itemId;
-          final matchesRental =
-              rentalId == null ||
-              conversation['rental_id']?.toString() == rentalId;
-          final matchesPurchase =
-              purchaseId == null ||
-              conversation['purchase_id']?.toString() == purchaseId;
-          if (!matchesItem || !matchesRental || !matchesPurchase) continue;
-        }
-        return conversationId;
-      }
-    }
-    return null;
-  }
-
-  Future<List<String>> _participantIds(String conversationId) async {
-    final participants = await _supabase
-        .from('conversation_participants')
-        .select('user_id')
-        .eq('conversation_id', conversationId);
-    return (participants as List)
-        .map((participant) => (participant as Map)['user_id']?.toString())
-        .whereType<String>()
-        .toList(growable: false);
-  }
-
-  Future<String?> _otherParticipantId(
-    String conversationId,
-    String userId,
-  ) async {
-    final participants = await _supabase
-        .from('conversation_participants')
-        .select('user_id')
-        .eq('conversation_id', conversationId);
-    for (final row in participants as List) {
-      final id = (row as Map)['user_id']?.toString();
-      if (id != null && id != userId) return id;
-    }
-    return null;
-  }
-
-  Future<Map<String, dynamic>> _conversationMetadata(
-    String conversationId,
-  ) async {
-    try {
-      final response = await _supabase
-          .from('conversations')
-          .select('item_id, rental_id, purchase_id')
-          .eq('id', conversationId)
-          .maybeSingle();
-      return Map<String, dynamic>.from(response ?? const {});
-    } on PostgrestException catch (error) {
-      if (!_isMissingConversationMetadataColumn(error)) rethrow;
-      return const {};
-    }
   }
 
   Future<Map<String, dynamic>> _profileFor(String userId) async {
@@ -448,44 +496,5 @@ class MessagingRepository {
         .eq('id', userId)
         .maybeSingle();
     return Map<String, dynamic>.from(response ?? const {});
-  }
-
-  Future<Map<String, dynamic>> _insertConversation({
-    required String itemId,
-    required String? transactionId,
-    required String transactionType,
-  }) async {
-    final updatedAt = DateTime.now().toIso8601String();
-    final payload = {
-      'item_id': itemId,
-      'rental_id': transactionType == 'rent' ? transactionId : null,
-      'purchase_id': transactionType == 'sale' ? transactionId : null,
-      'updated_at': updatedAt,
-    };
-
-    try {
-      return await _supabase
-          .from('conversations')
-          .insert(payload)
-          .select('id')
-          .single();
-    } on PostgrestException catch (error) {
-      if (!_isMissingConversationMetadataColumn(error)) rethrow;
-
-      return await _supabase
-          .from('conversations')
-          .insert({'updated_at': updatedAt})
-          .select('id')
-          .single();
-    }
-  }
-
-  bool _isMissingConversationMetadataColumn(PostgrestException error) {
-    final message = error.message.toLowerCase();
-    return error.code == 'PGRST204' &&
-        message.contains('conversations') &&
-        (message.contains('item_id') ||
-            message.contains('rental_id') ||
-            message.contains('purchase_id'));
   }
 }

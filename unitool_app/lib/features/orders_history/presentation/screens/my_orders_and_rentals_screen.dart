@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
+import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_popup.dart';
 import 'package:unitool_app/features/orders_history/widgets/empty_orders_view.dart';
 import 'package:unitool_app/features/orders_history/widgets/order_item_card.dart';
@@ -104,8 +105,11 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
     try {
       await context.read<OrdersHistoryCubit>().returnRental(item.id);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Item returned successfully.')),
+      showSuccessDialog(
+        context,
+        title: 'Item Returned',
+        message: '"${item.title}" has been returned successfully.\nIt is now available for others to rent.',
+        buttonText: 'OK',
       );
     } catch (error) {
       if (!context.mounted) return;

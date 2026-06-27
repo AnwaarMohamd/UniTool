@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
@@ -220,53 +219,55 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     debugPrint('Priority: $_selectedPriority (${_selectedPriority.displayName})');
     debugPrint('Category: $_selectedCategory');
     
-      if (_formKey.currentState!.validate()) {
-        if (_selectedCategory == null) {
-          debugPrint('VALIDATION FAILED: No category');
-          showErrorDialog(
-            context,
-            title: 'Validation Error',
-            message: 'Please select a category',
-          );
-          return;
-        }
+    if (!_formKey.currentState!.validate()) return;
+    
+    if (_selectedCategory == null) {
+      debugPrint('VALIDATION FAILED: No category');
+      showErrorDialog(
+        context,
+        title: 'Validation Error',
+        message: 'Please select a category',
+      );
+      return;
+    }
 
-      debugPrint('ALL VALIDATIONS PASSED - Calling cubit');
-      setState(() {
-        _isSubmitting = true;
-      });
+    debugPrint('ALL VALIDATIONS PASSED - Calling cubit');
+    setState(() {
+      _isSubmitting = true;
+    });
 
-      try {
-        await context.read<ShareHubCubit>().createRequest(
-          description: _descriptionController.text.trim(),
-          priority: _selectedPriority,
-          category: _selectedCategory!,
-        );
+    try {
+      await context.read<ShareHubCubit>().createRequest(
+        description: _descriptionController.text.trim(),
+        priority: _selectedPriority,
+        category: _selectedCategory!,
+      );
 
         if (mounted) {
           showSuccessDialog(
             context,
             title: 'Success!',
             message: 'Your need has been published successfully!',
+            buttonText: 'OK',
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(context); // Close dialog
+              Navigator.pop(context); // Go back to feed
             },
           );
         }
-      } catch (e) {
-        if (mounted) {
-          showErrorDialog(
-            context,
-            title: 'Error',
-            message: 'Failed to publish need: $e',
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isSubmitting = false;
-          });
-        }
+    } catch (e) {
+      if (mounted) {
+        showErrorDialog(
+          context,
+          title: 'Error',
+          message: 'Failed to publish need: $e',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
       }
     }
   }

@@ -7,20 +7,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/helpers/error_dialog.dart';
 import '../../../home/data/models/home_tool_model.dart';
+import '../../../share_hub/domain/entities/share_hub_offer.dart';
 import '../../data/models/rental_request_model.dart';
 import '../../data/repos/checkout_repository.dart';
 
 class StripeCheckoutScreen extends StatefulWidget {
   const StripeCheckoutScreen({
     super.key,
+    this.isPurchase = false,
     required this.tool,
-    required this.rentalRequest,
     required this.totalDue,
+    this.rentalRequest,
+    this.shareHubOffer,
   });
 
+  final bool isPurchase;
   final ToolModel tool;
-  final RentalRequestModel rentalRequest;
   final double totalDue;
+  final RentalRequestModel? rentalRequest;
+  final ShareHubOffer? shareHubOffer;
 
   @override
   State<StripeCheckoutScreen> createState() => _StripeCheckoutScreenState();
@@ -53,13 +58,38 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
     setState(() => _isPaying = true);
     try {
       final email = Supabase.instance.client.auth.currentUser?.email ?? '';
-      final result = await _repository.processRentalPayment(
-        rentalRequest: widget.rentalRequest,
-        tool: widget.tool,
-        userEmail: email,
-      );
-      if (!mounted) return;
-      Navigator.pop(context, result);
+      
+      // Check if this is a marketplace purchase, ShareHub purchase, or rental
+      if (widget.isPurchase) {
+        // Marketplace purchase flow
+        final result = await _repository.processPurchase(
+          tool: widget.tool,
+          userEmail: email,
+        );
+        if (!mounted) return;
+        Navigator.pop(context, result);
+      } else if (widget.shareHubOffer != null) {
+        // ShareHub purchase flow
+        final result = await _repository.processShareHubPayment(
+          needId: widget.shareHubOffer!.needId,
+          offerId: widget.shareHubOffer!.id,
+          buyerEmail: email,
+          sellerId: widget.shareHubOffer!.userId,
+          amount: widget.totalDue,
+          offerType: widget.shareHubOffer!.offerType,
+        );
+        if (!mounted) return;
+        Navigator.pop(context, result);
+      } else {
+        // Rental flow
+        final result = await _repository.processRentalPayment(
+          rentalRequest: widget.rentalRequest!,
+          tool: widget.tool,
+          userEmail: email,
+        );
+        if (!mounted) return;
+        Navigator.pop(context, result);
+      }
     } catch (e) {
       if (!mounted) return;
       showErrorDialog(
@@ -184,23 +214,24 @@ String _friendlyCheckoutError(Object error) {
 class _OrderSummary extends StatelessWidget {
   const _OrderSummary({
     required this.tool,
-    required this.request,
+    this.request,
     required this.totalDue,
   });
 
   final ToolModel tool;
-  final RentalRequestModel request;
+  final RentalRequestModel? request;
   final double totalDue;
 
   @override
   Widget build(BuildContext context) {
+    final isRental = request != null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 24, 28, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Rent: ${tool.category}',
+            isRental ? 'Rent: ${tool.category}' : 'Purchase: ${tool.category}',
             style: TextStyle(
               color: Colors.grey.shade700,
               fontSize: 17,
@@ -216,16 +247,18 @@ class _OrderSummary extends StatelessWidget {
               letterSpacing: 0,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'From ${DateFormat('yyyy-MM-dd').format(request.startDate)} '
-            'to ${DateFormat('yyyy-MM-dd').format(request.endDate)}',
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+          if (isRental) ...[
+            const SizedBox(height: 4),
+            Text(
+              'From ${DateFormat('yyyy-MM-dd').format(request!.startDate)} '
+              'to ${DateFormat('yyyy-MM-dd').format(request!.endDate)}',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 24),
           Row(
             children: [

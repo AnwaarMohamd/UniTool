@@ -32,6 +32,10 @@ class MyToolsCubit extends Cubit<MyToolsState> {
 
   final MyToolsRepository _repository;
 
+  /// Static callback invoked after an item is created/updated so the
+  /// currently active MyToolsCubit can re-fetch the list automatically.
+  static void Function()? onItemChanged;
+
   Future<void> loadTools() async {
     if (isClosed) return;
     emit(MyToolsLoading());

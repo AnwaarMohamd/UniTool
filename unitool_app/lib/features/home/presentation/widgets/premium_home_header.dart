@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
@@ -27,6 +26,7 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
   late AnimationController _gradientAnimationController;
   late Animation<double> _gradientAnimation;
   final NotificationRepository _notificationRepository = NotificationRepository();
+  int _notificationRefreshKey = 0;
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
@@ -90,6 +90,19 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
     _gradientAnimationController.dispose();
     super.dispose();
   }
+
+  Future<void> _onNotificationsTap() async {
+    // Navigate to notifications screen and wait for result
+    final result = await Navigator.pushNamed(context, '/notifications');
+    // When returning from notifications, force refresh the badge count
+    if (mounted) {
+      setState(() {
+        _notificationRefreshKey++;
+      });
+    }
+  }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +229,7 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
           duration: const Duration(milliseconds: 1500),
           curve: Curves.easeInOut,
           child: InkWell(
-            onTap: widget.onNotificationsTap,
+            onTap: _onNotificationsTap,
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               clipBehavior: Clip.none,

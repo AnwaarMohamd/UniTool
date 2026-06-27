@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/features/add_item/presentation/screens/add_item_master_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/my_tools/data/my_tools_repository.dart';
 import 'package:unitool_app/features/my_tools/presentation/cubit/my_tools_cubit.dart';
@@ -16,7 +16,11 @@ class MyToolsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => MyToolsCubit(MyToolsRepository())..loadTools(),
+      create: (_) {
+        final cubit = MyToolsCubit(MyToolsRepository())..loadTools();
+        MyToolsCubit.onItemChanged = cubit.loadTools;
+        return cubit;
+      },
       child: _MyToolsView(isEmbedded: isEmbedded),
     );
   }
@@ -32,14 +36,11 @@ class _MyToolsView extends StatelessWidget {
     return BlocConsumer<MyToolsCubit, MyToolsState>(
       listener: (context, state) {
         if (state is MyToolsActionSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+          showSuccessDialog(
+            context,
+            title: 'Success',
+            message: state.message,
+            buttonText: 'OK',
           );
         }
       },
@@ -313,25 +314,14 @@ class _MyToolCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    AddItemMasterScreen(editTool: tool),
-                              ),
-                            ).then((_) {
-                              if (context.mounted)
-                                context.read<MyToolsCubit>().loadTools();
-                            });
-                          },
-                          icon: const Icon(Remix.edit_line, size: 18),
-                          label: const Text('Edit'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.secondary,
+                        child: ElevatedButton.icon(
+                          onPressed: null,
+                          icon: const Icon(Remix.check_line, size: 18),
+                          label: const Text('Your Item'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.success.withOpacity(0.1),
+                            foregroundColor: AppColors.success,
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: BorderSide(color: Colors.grey.shade300),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),

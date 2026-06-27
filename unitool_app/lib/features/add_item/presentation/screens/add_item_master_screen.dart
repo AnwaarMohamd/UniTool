@@ -60,6 +60,8 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
             listingType: tool.listingType,
             availabilityDate: tool.availabilityDate,
             location: tool.location,
+            latitude: tool.latitude,
+            longitude: tool.longitude,
             imageUrls: tool.imagePaths.isNotEmpty
                 ? tool.imagePaths
                 : [tool.imageUrl],
@@ -141,7 +143,10 @@ class _AddItemMasterScreenState extends State<AddItemMasterScreen> {
                               ? 'Your item has been listed on UniTool. You can view it in My Tools.'
                               : 'Your item changes have been saved.',
                           buttonText: 'Continue',
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () {
+                            Navigator.pop(context, true);
+                            Navigator.pop(context);
+                          },
                         );
                       } else if (state is AddItemError) {
                         showErrorDialog(

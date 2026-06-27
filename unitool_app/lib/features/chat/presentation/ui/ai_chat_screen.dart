@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:animate_do/animate_do.dart';
-import 'package:lottie/lottie.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/chat/presentation/cubit/ai_chat_cubit.dart';
@@ -554,7 +553,7 @@ class _LoadingIndicator extends StatelessWidget {
 class _ChatBubble extends StatelessWidget {
   final AiChatMessage message;
   final bool isStreaming;
-  const _ChatBubble({required this.message, this.isStreaming = false});
+  const _ChatBubble({required this.message , this.isStreaming = false});
 
   @override
   Widget build(BuildContext context) {

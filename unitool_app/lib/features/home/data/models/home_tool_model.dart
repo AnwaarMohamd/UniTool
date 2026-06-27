@@ -20,6 +20,8 @@ class ToolModel {
     this.availabilityDate,
     this.ownerId,
     this.ownerFaculty = 'Unknown Faculty',
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -42,6 +44,8 @@ class ToolModel {
   final String ownerUniversity;
   final String ownerAvatar;
   final String ownerFaculty;
+  final double? latitude;
+  final double? longitude;
 
   factory ToolModel.fromSupabase(Map<String, dynamic> json) {
     String fetchedImageUrl = 'https://placehold.co/600x400/png';
@@ -84,6 +88,12 @@ class ToolModel {
           ownerMap['avatar_url']?.toString() ??
           'https://ui-avatars.com/api/?name=Owner',
       ownerFaculty: ownerMap['faculty']?.toString() ?? 'Unknown Faculty',
+      latitude: (json['latitude'] is num)
+          ? (json['latitude'] as num).toDouble()
+          : null,
+      longitude: (json['longitude'] is num)
+          ? (json['longitude'] as num).toDouble()
+          : null,
     );
   }
 

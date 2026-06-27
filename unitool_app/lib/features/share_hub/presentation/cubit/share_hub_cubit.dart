@@ -10,6 +10,9 @@ part 'share_hub_state.dart';
 class ShareHubCubit extends Cubit<ShareHubState> {
   final ShareHubRepository repository;
 
+  /// Expose repository for external access (e.g. updating request status after payment)
+  ShareHubRepository get repo => repository;
+
   ShareHubCubit(this.repository) : super(const ShareHubState());
 
   // ============================================
@@ -511,7 +514,17 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setPriorityFilter(NeedPriority? priority) {
     debugPrint('=== CUBIT: setPriorityFilter ===');
     debugPrint('New priority filter: ${priority?.displayName ?? "All"}');
-    emit(state.copyWith(selectedPriorityFilter: priority));
+    
+    // If selecting a filter, clear other filters to ensure only one is active
+    if (priority != null) {
+      emit(state.copyWith(
+        selectedPriorityFilter: priority,
+        selectedStatusFilter: null,
+        selectedCategoryFilter: null,
+      ));
+    } else {
+      emit(state.copyWith(selectedPriorityFilter: null));
+    }
     // Reload requests with new filter
     _loadRequestsWithFilters();
   }
@@ -519,7 +532,17 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setStatusFilter(RequestStatus? status) {
     debugPrint('=== CUBIT: setStatusFilter ===');
     debugPrint('New status filter: ${status?.displayName ?? "All"}');
-    emit(state.copyWith(selectedStatusFilter: status));
+    
+    // If selecting a filter, clear other filters to ensure only one is active
+    if (status != null) {
+      emit(state.copyWith(
+        selectedStatusFilter: status,
+        selectedPriorityFilter: null,
+        selectedCategoryFilter: null,
+      ));
+    } else {
+      emit(state.copyWith(selectedStatusFilter: null));
+    }
     // Reload requests with new filter
     _loadRequestsWithFilters();
   }
@@ -527,7 +550,17 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setCategoryFilter(String? category) {
     debugPrint('=== CUBIT: setCategoryFilter ===');
     debugPrint('New category filter: ${category ?? "All"}');
-    emit(state.copyWith(selectedCategoryFilter: category));
+    
+    // If selecting a filter, clear other filters to ensure only one is active
+    if (category != null && category.isNotEmpty) {
+      emit(state.copyWith(
+        selectedCategoryFilter: category,
+        selectedPriorityFilter: null,
+        selectedStatusFilter: null,
+      ));
+    } else {
+      emit(state.copyWith(selectedCategoryFilter: null));
+    }
     // Reload requests with new filter
     _loadRequestsWithFilters();
   }

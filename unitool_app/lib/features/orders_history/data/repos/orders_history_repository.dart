@@ -93,6 +93,9 @@ class OrdersHistoryRepository {
         .or('borrower_id.eq.${user.id},renter_id.eq.${user.id}');
   }
 
+  /// Returns the rental and makes the item available again.
+  /// Tries the RPC first; falls back to direct DB updates if the RPC
+  /// is not yet deployed.
   Future<void> returnRental(String rentalId) async {
     final user = _supabaseClient.auth.currentUser;
     if (user == null) {
@@ -102,21 +105,114 @@ class OrdersHistoryRepository {
       throw Exception('This rental is missing its reference.');
     }
 
-    await _supabaseClient.rpc('return_rental', params: {'p_rental_id': rentalId});
+    bool rpcSucceeded = false;
+
+    try {
+      final result = await _supabaseClient.rpc('return_rental', params: {
+        'p_rental_id': rentalId,
+        'p_user_id': user.id,
+      });
+
+      // The RPC returns a JSON object with a 'success' field.
+      if (result is Map) {
+        final success = result['success'] as bool? ?? false;
+        if (!success) {
+          final error = result['error']?.toString() ?? 'Return failed.';
+          throw Exception(error);
+        }
+        rpcSucceeded = true;
+      } else {
+        // Unexpected return type – fall through to manual update.
+        rpcSucceeded = false;
+      }
+    } on PostgrestException catch (e) {
+      // PGRST202 = function does not exist; fall back to manual update.
+      if (e.code == 'PGRST202' ||
+          e.message.contains('does not exist') ||
+          e.message.contains('Could not find the function')) {
+        rpcSucceeded = false;
+      } else {
+        rethrow;
+      }
+    }
+
+    if (!rpcSucceeded) {
+      await _manualReturnRental(rentalId, user.id);
+    }
+  }
+
+  Future<void> _manualReturnRental(String rentalId, String userId) async {
+    // Fetch the rental – accept either borrower_id or renter_id column.
+    List<Map<String, dynamic>> rows;
+    try {
+      final response = await _supabaseClient
+          .from('rentals')
+          .select()
+          .eq('id', rentalId)
+          .or('borrower_id.eq.$userId,renter_id.eq.$userId');
+      rows = _asRows(response);
+    } catch (_) {
+      // If the OR filter fails (column missing), try a plain fetch.
+      final response = await _supabaseClient
+          .from('rentals')
+          .select()
+          .eq('id', rentalId);
+      rows = _asRows(response);
+    }
+
+    if (rows.isEmpty) {
+      throw Exception('Rental not found or you are not authorised to return it.');
+    }
+
+    final rental = rows.first;
+    final itemId = rental['item_id']?.toString();
+
+    // Update rental status to returned.
+    await _supabaseClient
+        .from('rentals')
+        .update({
+          'status': 'returned',
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', rentalId);
+
+    // Make item available again.
+    if (itemId != null && itemId.isNotEmpty) {
+      await _supabaseClient
+          .from('items')
+          .update({
+            'available': true,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', itemId);
+    }
   }
 
   Future<List<Map<String, dynamic>>> _fetchRentals(String userId) async {
-    final response = await _supabaseClient
-        .from('rentals')
-        .select()
-        .eq('borrower_id', userId)
-        .order('created_at', ascending: false);
-
-    return _asRows(response).where(_isPaidRental).toList(growable: false);
+    // Try borrower_id first; fall back to renter_id if the column doesn't exist.
+    try {
+      final response = await _supabaseClient
+          .from('rentals')
+          .select()
+          .eq('borrower_id', userId)
+          .order('created_at', ascending: false);
+      return _asRows(response).where(_isPaidRental).toList(growable: false);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST204' || e.message.contains('borrower_id')) {
+        // Column doesn't exist – try renter_id.
+        final response = await _supabaseClient
+            .from('rentals')
+            .select()
+            .eq('renter_id', userId)
+            .order('created_at', ascending: false);
+        return _asRows(response).where(_isPaidRental).toList(growable: false);
+      }
+      rethrow;
+    }
   }
 
   Future<List<Map<String, dynamic>>> _fetchPurchases(String userId) async {
-    for (final table in const ['orders', 'purchases']) {
+    for (final table in const ['purchases', 'transactions', 'orders']) {
       try {
         final response = await _supabaseClient
             .from(table)
@@ -125,7 +221,7 @@ class OrdersHistoryRepository {
             .order('created_at', ascending: false);
         return _asRows(response);
       } catch (_) {
-        // Some projects have rentals only. In that case shopping stays empty.
+        // Table doesn't exist – try next.
       }
     }
     return const [];

@@ -7,6 +7,7 @@ class ConversationSummary {
     required this.lastMessage,
     required this.lastMessageAt,
     required this.unreadCount,
+    this.productChatInfo,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class ConversationSummary {
   final String lastMessage;
   final DateTime? lastMessageAt;
   final int unreadCount;
+  final ProductChatInfo? productChatInfo;
 
   factory ConversationSummary.fromCache(Map<String, dynamic> json) {
     return ConversationSummary(
@@ -32,6 +34,9 @@ class ConversationSummary {
       unreadCount: (json['unreadCount'] is num)
           ? (json['unreadCount'] as num).toInt()
           : 0,
+      productChatInfo: json['productChatInfo'] != null
+          ? ProductChatInfo.fromJson(Map<String, dynamic>.from(json['productChatInfo']))
+          : null,
     );
   }
 
@@ -44,6 +49,45 @@ class ConversationSummary {
       'lastMessage': lastMessage,
       'lastMessageAt': lastMessageAt?.toIso8601String(),
       'unreadCount': unreadCount,
+      'productChatInfo': productChatInfo?.toJson(),
+    };
+  }
+}
+
+class ProductChatInfo {
+  const ProductChatInfo({
+    required this.productName,
+    required this.productPrice,
+    this.productImage,
+    this.sellerName,
+    this.offerType,
+  });
+
+  final String productName;
+  final double productPrice;
+  final String? productImage;
+  final String? sellerName;
+  final String? offerType; // 'Sale' or 'Rental'
+
+  factory ProductChatInfo.fromJson(Map<String, dynamic> json) {
+    return ProductChatInfo(
+      productName: json['productName']?.toString() ?? '',
+      productPrice: (json['productPrice'] is num)
+          ? (json['productPrice'] as num).toDouble()
+          : 0.0,
+      productImage: json['productImage']?.toString(),
+      sellerName: json['sellerName']?.toString(),
+      offerType: json['offerType']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'productName': productName,
+      'productPrice': productPrice,
+      'productImage': productImage,
+      'sellerName': sellerName,
+      'offerType': offerType,
     };
   }
 }
@@ -75,10 +119,10 @@ class ChatMessage {
   bool get isImageAttachment {
     final type = attachmentType?.toLowerCase() ?? '';
     return type.startsWith('image') ||
-        attachmentUrl!.toLowerCase().contains('.png') ||
-        attachmentUrl!.toLowerCase().contains('.jpg') ||
-        attachmentUrl!.toLowerCase().contains('.jpeg') ||
-        attachmentUrl!.toLowerCase().contains('.webp');
+        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.png')) ||
+        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.jpg')) ||
+        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.jpeg')) ||
+        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.webp'));
   }
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {

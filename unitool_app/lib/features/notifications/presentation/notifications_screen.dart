@@ -148,16 +148,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (!mounted) return;
 
     final type = notification.type.toLowerCase();
-    if (type.contains('message')) {
-      await _openChatNotification(notification);
-      return;
-    }
-
-    if (notification.itemId != null &&
-        notification.itemId!.isNotEmpty &&
-        (type.contains('item') ||
-            type.contains('listing') ||
-            type.contains('tool'))) {
+    // Check if notification has an itemId — navigate to item details if so
+    if (notification.itemId != null && notification.itemId!.isNotEmpty) {
+      if (type.contains('message')) {
+        await _openChatNotification(notification);
+        return;
+      }
+      // For any notification type with an itemId (item, listing, tool, rental, purchase, etc.)
+      // navigate to the item details page
       await _openItemNotification(notification);
       return;
     }
@@ -199,9 +197,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final summary = notification.conversationId == null
         ? await _messagingRepository.findConversationSummary(
             otherUserId: notification.actorId!,
-            itemId: notification.itemId,
-            rentalId: notification.rentalId,
-            purchaseId: notification.purchaseId,
+            needId: notification.itemId,
+            rentalId: notification.rentalId ?? notification.purchaseId,
           )
         : await _messagingRepository.fetchConversationSummary(
             notification.conversationId!,

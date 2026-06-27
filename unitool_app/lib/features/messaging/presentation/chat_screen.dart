@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:remixicon/remixicon.dart';
 
 import '../../../core/theme/app_color.dart';
+import '../../../core/helpers/error_dialog.dart';
 import '../data/conversation_model.dart';
 import '../data/messaging_repository.dart';
 
@@ -16,11 +17,15 @@ class ChatScreen extends StatefulWidget {
     required this.conversationId,
     required this.title,
     this.avatarUrl,
+    this.productInfo,
+    this.paymentSuccessful = false, // New parameter
   });
 
   final String conversationId;
   final String title;
   final String? avatarUrl;
+  final ProductChatInfo? productInfo;
+  final bool paymentSuccessful; // New parameter
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -52,7 +57,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _send() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || _isSending) return;
+    if (text.isEmpty || _isSending || !widget.paymentSuccessful) return; // Check paymentSuccessful
     setState(() => _isSending = true);
     try {
       _messageController.clear();
@@ -63,8 +68,10 @@ class _ChatScreenState extends State<ChatScreen> {
       _scrollToBottom(force: true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+      showErrorDialog(
+        context,
+        title: 'Error',
+        message: error.toString(),
       );
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -72,7 +79,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendAttachment(File file, String attachmentType) async {
-    if (_isSending) return;
+    if (_isSending || !widget.paymentSuccessful) return; // Check paymentSuccessful
     setState(() => _isSending = true);
     try {
       final url = await _repository.uploadChatAttachment(
@@ -90,8 +97,10 @@ class _ChatScreenState extends State<ChatScreen> {
       _scrollToBottom(force: true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+      showErrorDialog(
+        context,
+        title: 'Error',
+        message: error.toString(),
       );
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -179,85 +188,21 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           _ChatHeader(title: widget.title, avatarUrl: widget.avatarUrl),
           Expanded(
-            child: StreamBuilder<List<ChatMessage>>(
-              stream: _repository.watchMessages(widget.conversationId),
+            child: StreamBuilder<ConversationSummary?>(
+              stream: _repository.watchConversationSummary(widget.conversationId),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !(snapshot.hasData && snapshot.data!.isNotEmpty)) {
-                  return const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                final summary = snapshot.data;
+                if (summary?.productChatInfo != null) {
+                  return Column(
+                    children: [
+                      _ProductInfoHeader(productInfo: summary!.productChatInfo!),
+                      Expanded(
+                        child: _buildMessageList(currentUserId),
+                      ),
+                    ],
                   );
                 }
-                if (snapshot.hasError) {
-                  return _ChatState(
-                    icon: Remix.wifi_off_line,
-                    title: 'Could not load chat',
-                    message: 'Pull back and open this conversation again.',
-                  );
-                }
-
-                final messages = _oldestMessagesFirst(
-                  snapshot.data ?? const [],
-                );
-                _markIncomingMessagesRead(messages, currentUserId);
-                if (messages.length != _lastMessageCount) {
-                  _lastMessageCount = messages.length;
-                  _scrollToBottom(force: true);
-                }
-                if (messages.isEmpty) {
-                  return const _ChatState(
-                    icon: Remix.chat_new_line,
-                    title: 'Start the conversation',
-                    message:
-                        'Say hello, ask about pickup details, or confirm availability.',
-                  );
-                }
-
-                return Stack(
-                  children: [
-                    const _ChatBackdrop(),
-                    ListView.builder(
-                      controller: _scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final message = messages[index];
-                        final previous =
-                            index == 0 ? null : messages[index - 1];
-                        final next = index == messages.length - 1
-                            ? null
-                            : messages[index + 1];
-                        final isMine = message.senderId == currentUserId;
-                        final startsGroup = previous == null ||
-                            previous.senderId != message.senderId ||
-                            message.createdAt
-                                    .difference(previous.createdAt)
-                                    .inMinutes
-                                    .abs() >
-                                6;
-                        final endsGroup =
-                            next == null || next.senderId != message.senderId;
-                        final showDate = previous == null ||
-                            !_isSameDay(previous.createdAt, message.createdAt);
-
-                        return Column(
-                          children: [
-                            if (showDate)
-                              _DateDivider(date: message.createdAt),
-                            _MessageBubble(
-                              message: message,
-                              isMine: isMine,
-                              startsGroup: startsGroup,
-                              endsGroup: endsGroup,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                );
+                return _buildMessageList(currentUserId);
               },
             ),
           ),
@@ -266,9 +211,94 @@ class _ChatScreenState extends State<ChatScreen> {
             isSending: _isSending,
             onSend: _send,
             onAttachmentPressed: _showAttachmentOptions,
+            isLocked: !widget.paymentSuccessful, // Pass paymentSuccessful status
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMessageList(String? currentUserId) {
+    return StreamBuilder<List<ChatMessage>>(
+      stream: _repository.watchMessages(widget.conversationId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !(snapshot.hasData && snapshot.data!.isNotEmpty)) {
+          return const Center(
+            child: CircularProgressIndicator(strokeWidth: 2),
+          );
+        }
+        if (snapshot.hasError) {
+          return _ChatState(
+            icon: Remix.wifi_off_line,
+            title: 'Could not load chat',
+            message: 'Pull back and open this conversation again.',
+          );
+        }
+
+        final messages = _oldestMessagesFirst(
+          snapshot.data ?? const [],
+        );
+        _markIncomingMessagesRead(messages, currentUserId);
+        if (messages.length != _lastMessageCount) {
+          _lastMessageCount = messages.length;
+          _scrollToBottom(force: true);
+        }
+        if (messages.isEmpty) {
+          return const _ChatState(
+            icon: Remix.chat_new_line,
+            title: 'Start the conversation',
+            message:
+                'Say hello, ask about pickup details, or confirm availability.',
+          );
+        }
+
+        return Stack(
+          children: [
+            const _ChatBackdrop(),
+            ListView.builder(
+              controller: _scrollController,
+              keyboardDismissBehavior:
+                  ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final message = messages[index];
+                final previous =
+                    index == 0 ? null : messages[index - 1];
+                final next = index == messages.length - 1
+                    ? null
+                    : messages[index + 1];
+                final isMine = message.senderId == currentUserId;
+                final startsGroup = previous == null ||
+                    previous.senderId != message.senderId ||
+                    message.createdAt
+                            .difference(previous.createdAt)
+                            .inMinutes
+                            .abs() >
+                        6;
+                final endsGroup =
+                    next == null || next.senderId != message.senderId;
+                final showDate = previous == null ||
+                    !_isSameDay(previous.createdAt, message.createdAt);
+
+                return Column(
+                  children: [
+                    if (showDate)
+                      _DateDivider(date: message.createdAt),
+                    _MessageBubble(
+                      message: message,
+                      isMine: isMine,
+                      startsGroup: startsGroup,
+                      endsGroup: endsGroup,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -416,6 +446,117 @@ class _HeaderAvatar extends StatelessWidget {
             fontWeight: FontWeight.w900,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProductInfoHeader extends StatelessWidget {
+  const _ProductInfoHeader({required this.productInfo});
+
+  final ProductChatInfo productInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    final isSale = productInfo.offerType?.toLowerCase() == 'sale';
+    
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.secondary.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Product Image
+          if (productInfo.productImage != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                productInfo.productImage!,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Remix.shopping_bag_line, color: AppColors.primary),
+                ),
+              ),
+            )
+          else
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Remix.shopping_bag_line, color: AppColors.primary),
+            ),
+          const SizedBox(width: 12),
+          // Product Details
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  productInfo.productName,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isSale 
+                          ? AppColors.primary.withValues(alpha: 0.1)
+                          : AppColors.accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        productInfo.offerType ?? 'Item',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isSale ? AppColors.primary : AppColors.accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '\$${productInfo.productPrice.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -613,12 +754,14 @@ class _MessageComposer extends StatefulWidget {
     required this.isSending,
     required this.onSend,
     required this.onAttachmentPressed,
+    this.isLocked = false, // New parameter
   });
 
   final TextEditingController controller;
   final bool isSending;
   final VoidCallback onSend;
   final VoidCallback onAttachmentPressed;
+  final bool isLocked; // New parameter
 
   @override
   State<_MessageComposer> createState() => _MessageComposerState();
@@ -660,7 +803,7 @@ class _MessageComposerState extends State<_MessageComposer> {
               _ComposerIconButton(
                 icon: Remix.add_line,
                 tooltip: 'Attach file or image',
-                onPressed: widget.isSending ? null : widget.onAttachmentPressed,
+                onPressed: widget.isSending || widget.isLocked ? null : widget.onAttachmentPressed, // Disable if locked
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -670,40 +813,26 @@ class _MessageComposerState extends State<_MessageComposer> {
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: widget.controller,
-                          focusNode: _focusNode,
-                          minLines: 1,
-                          maxLines: 5,
-                          keyboardType: TextInputType.multiline,
-                          textInputAction: TextInputAction.newline,
-                          onSubmitted: (_) => widget.onSend(),
-                          decoration: const InputDecoration(
-                            hintText: 'Message...',
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 13,
-                            ),
-                          ),
-                        ),
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    onSubmitted: (_) => widget.onSend(),
+                    enabled: !widget.isLocked, // Disable if locked
+                    decoration: InputDecoration(
+                      hintText: widget.isLocked ? 'Messages locked until payment succeeds' : 'Message...',
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
                       ),
-                      IconButton(
-                        tooltip: 'Emoji keyboard',
-                        onPressed: _openEmojiKeyboard,
-                        icon: Icon(
-                          Remix.emotion_happy_line,
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -717,7 +846,7 @@ class _MessageComposerState extends State<_MessageComposer> {
                     backgroundColor: AppColors.primary,
                     shape: const CircleBorder(),
                   ),
-                  onPressed: widget.isSending ? null : widget.onSend,
+                  onPressed: widget.isSending || widget.isLocked ? null : widget.onSend, // Disable if locked
                   child: widget.isSending
                       ? const SizedBox(
                           width: 18,

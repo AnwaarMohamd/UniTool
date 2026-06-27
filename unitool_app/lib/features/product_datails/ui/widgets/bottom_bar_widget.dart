@@ -3,13 +3,10 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:remixicon/remixicon.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
-import 'package:unitool_app/features/checkout/data/repos/checkout_repository.dart';
 import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_popup.dart';
+import 'package:unitool_app/features/checkout/presentation/widgets/purchase_confirm_popup.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
-import 'package:unitool_app/features/messaging/presentation/chat_screen.dart';
 import 'package:unitool_app/features/product_datails/data/rental_status_repository.dart';
 
 class BottomBarWidget extends StatefulWidget {
@@ -22,10 +19,7 @@ class BottomBarWidget extends StatefulWidget {
 }
 
 class _BottomBarWidgetState extends State<BottomBarWidget> {
-  final _checkoutRepository = CheckoutRepository();
   final _rentalStatusRepository = RentalStatusRepository();
-  CheckoutTransactionResult? _lastTransaction;
-  bool _isBuying = false;
   DateTime? _rentedUntilDate;
   bool _loadingRentalStatus = true;
 
@@ -58,59 +52,6 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
 
   bool get _isCurrentlyRented =>
       tool.isForRent && (!tool.available || _rentedUntilDate != null);
-
-  Future<void> _buyNow() async {
-    if (_isBuying || !tool.available) return;
-    HapticFeedback.mediumImpact();
-    setState(() => _isBuying = true);
-    try {
-      final email = Supabase.instance.client.auth.currentUser?.email ?? '';
-      final result = await _checkoutRepository.processPurchase(
-        tool: tool,
-        userEmail: email,
-      );
-      if (!mounted) return;
-      setState(() => _lastTransaction = result);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${tool.title} purchased successfully.'),
-          action: SnackBarAction(label: 'Message Seller', onPressed: _openChat),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
-    } finally {
-      if (mounted) setState(() => _isBuying = false);
-    }
-  }
-
-  void _openChat() {
-    final transaction = _lastTransaction;
-    if (transaction == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tool.isForRent
-                ? 'Complete a rental before messaging the owner.'
-                : 'Complete a purchase before messaging the seller.',
-          ),
-        ),
-      );
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChatScreen(
-          conversationId: transaction.conversationId,
-          title: tool.ownerName,
-        ),
-      ),
-    );
-  }
 
   String _rentedUntilLabel() {
     if (_rentedUntilDate == null) return 'Rented';
@@ -150,28 +91,6 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
               top: false,
               child: Row(
                 children: [
-                  _iconButton(icon: Remix.chat_1_line, onTap: _openChat),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _lastTransaction == null ? null : _openChat,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: BorderSide(
-                          color: AppColors.primary.withOpacity(0.6),
-                          width: 1.4,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(
-                        tool.isForRent ? 'Message Owner' : 'Message Seller',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: showRentedStatus
                         ? Container(
@@ -204,7 +123,10 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                                         HapticFeedback.mediumImpact();
                                         showRentPeriodPopup(context, tool);
                                       }
-                                    : _buyNow
+                                    : () {
+                                        HapticFeedback.mediumImpact();
+                                        showPurchaseConfirmPopup(context, tool);
+                                      }
                                 : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -216,11 +138,9 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                               ),
                             ),
                             child: Text(
-                              _isBuying
-                                  ? 'Buying...'
-                                  : tool.available
-                                      ? primaryLabel
-                                      : 'Unavailable',
+                              tool.available
+                                  ? primaryLabel
+                                  : 'Unavailable',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
@@ -237,17 +157,4 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
     );
   }
 
-  Widget _iconButton({required IconData icon, required VoidCallback onTap}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: IconButton(
-        icon: Icon(icon, size: 22, color: Colors.black87),
-        onPressed: onTap,
-      ),
-    );
-  }
 }

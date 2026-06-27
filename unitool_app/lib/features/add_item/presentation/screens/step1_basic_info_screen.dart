@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:remixicon/remixicon.dart';
 
 import 'package:unitool_app/core/constants/item_categories.dart';
@@ -59,10 +60,19 @@ class _Step1BasicInfoScreenState extends State<Step1BasicInfoScreen> {
     final pickedImages = await _picker.pickMultiImage(imageQuality: 80);
     if (pickedImages.isEmpty) return;
 
-    final selectedFiles = pickedImages
-        .take(remainingSlots)
-        .map((image) => File(image.path))
-        .toList();
+    // Get the app's temporary directory for storing copies of picked images
+    final tempDir = await getTemporaryDirectory();
+    final selectedFiles = <File>[];
+
+    for (final xfile in pickedImages.take(remainingSlots)) {
+      // Read bytes immediately to capture the data before the temp file is cleaned up
+      final bytes = await xfile.readAsBytes();
+      // Write to a persistent temporary file with a unique name
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      final tempFile = File('${tempDir.path}/item_image_${timestamp}_${selectedFiles.length}.jpg');
+      await tempFile.writeAsBytes(bytes);
+      selectedFiles.add(tempFile);
+    }
 
     widget.cubit.setImages([
       ...widget.cubit.itemData.images,

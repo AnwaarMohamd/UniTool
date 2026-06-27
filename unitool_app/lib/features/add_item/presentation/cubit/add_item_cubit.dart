@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../my_tools/presentation/cubit/my_tools_cubit.dart';
 import '../../data/models/add_item_model.dart';
 import '../../data/repositories/add_item_exceptions.dart';
 import '../../domain/repositories/add_item_repository.dart';
@@ -49,6 +50,8 @@ class AddItemCubit extends Cubit<AddItemState> {
     required String listingType,
     required DateTime? availabilityDate,
     required String location,
+    double? latitude,
+    double? longitude,
     required List<String> imageUrls,
   }) {
     itemData.title = title;
@@ -61,6 +64,8 @@ class AddItemCubit extends Cubit<AddItemState> {
     itemData.listingType = listingType;
     itemData.availabilityDate = availabilityDate;
     itemData.location = location;
+    itemData.latitude = latitude;
+    itemData.longitude = longitude;
     itemData.existingImageUrls = List<String>.from(imageUrls);
     if (isClosed) return;
     emit(AddItemFormUpdated());
@@ -136,9 +141,25 @@ class AddItemCubit extends Cubit<AddItemState> {
   void updateStep3({
     required DateTime availabilityDate,
     required String location,
+    double? latitude,
+    double? longitude,
   }) {
     itemData.availabilityDate = availabilityDate;
     itemData.location = location.trim();
+    if (latitude != null) itemData.latitude = latitude;
+    if (longitude != null) itemData.longitude = longitude;
+    if (isClosed) return;
+    emit(AddItemFormUpdated());
+  }
+
+  void setLocation({
+    required String locationName,
+    required double latitude,
+    required double longitude,
+  }) {
+    itemData.location = locationName.trim();
+    itemData.latitude = latitude;
+    itemData.longitude = longitude;
     if (isClosed) return;
     emit(AddItemFormUpdated());
   }
@@ -164,6 +185,9 @@ class AddItemCubit extends Cubit<AddItemState> {
       }
       if (isClosed) return;
       emit(AddItemSuccess());
+      
+      // Notify My Tools screen to refresh immediately
+      MyToolsCubit.onItemChanged?.call();
     } on AddItemException catch (error) {
       if (isClosed) return;
       emit(AddItemError(error.message));

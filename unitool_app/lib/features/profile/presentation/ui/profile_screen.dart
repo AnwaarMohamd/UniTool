@@ -48,6 +48,8 @@ class ProfileScreen extends StatelessWidget {
                 context,
                 title: 'Profile Updated',
                 message: state.message,
+                buttonText: 'OK',
+
               );
             }
           },
