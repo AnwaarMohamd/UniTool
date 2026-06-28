@@ -13,16 +13,9 @@ class ProfileRepository {
     }
 
     final futures = await Future.wait<dynamic>([
-      _supabaseClient
-          .from('profiles')
-          .select()
-          .eq('id', user.id)
-          .maybeSingle(),
+      _supabaseClient.from('profiles').select().eq('id', user.id).maybeSingle(),
 
-      _supabaseClient
-          .from('items')
-          .select('id')
-          .eq('owner_id', user.id),
+      _supabaseClient.from('items').select('id').eq('owner_id', user.id),
 
       _supabaseClient
           .from('rentals')
@@ -32,15 +25,13 @@ class ProfileRepository {
 
       _supabaseClient
           .from('rentals')
-          .select('price')
-          .eq('lender_id', user.id)
-          .eq('status', 'completed'),
+          .select('price,status')
+          .or('lender_id.eq.${user.id},owner_id.eq.${user.id}'),
 
       _supabaseClient
           .from('rentals')
-          .select('price')
-          .eq('borrower_id', user.id)
-          .eq('status', 'completed'),
+          .select('price,status')
+          .or('borrower_id.eq.${user.id},renter_id.eq.${user.id}'),
     ]);
 
     final profileData = futures[0] as Map<String, dynamic>?;
@@ -53,14 +44,14 @@ class ProfileRepository {
 
     final activeRentalsCount = (futures[2] as List).length;
 
-    final earningsList = futures[3] as List;
+    final earningsList = (futures[3] as List).where(_isCompletedTransaction);
 
     final totalEarnings = earningsList.fold<double>(
       0.0,
       (sum, item) => sum + ((item['price'] ?? 0) as num).toDouble(),
     );
 
-    final spentList = futures[4] as List;
+    final spentList = (futures[4] as List).where(_isCompletedTransaction);
 
     final totalSpent = spentList.fold<double>(
       0.0,
@@ -92,24 +83,20 @@ class ProfileRepository {
 
     final filePath = 'profile_pictures/$fileName';
 
-    await _supabaseClient.storage.from('avatars').upload(
+    await _supabaseClient.storage
+        .from('avatars')
+        .upload(
           filePath,
           imageFile,
-          fileOptions: const FileOptions(
-            cacheControl: '3600',
-            upsert: true,
-          ),
+          fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
         );
 
-    final publicUrl =
-        _supabaseClient.storage.from('avatars').getPublicUrl(filePath);
+    final publicUrl = _supabaseClient.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
 
     await _supabaseClient.auth.updateUser(
-      UserAttributes(
-        data: {
-          'avatar_url': publicUrl,
-        },
-      ),
+      UserAttributes(data: {'avatar_url': publicUrl}),
     );
 
     return publicUrl;
@@ -124,11 +111,14 @@ class ProfileRepository {
 
     if (user == null) return;
 
-    await _supabaseClient.from('profiles').update({
-      'full_name': name,
-      'university': university,
-      'faculty': faculty,
-    }).eq('id', user.id);
+    await _supabaseClient
+        .from('profiles')
+        .update({
+          'full_name': name,
+          'university': university,
+          'faculty': faculty,
+        })
+        .eq('id', user.id);
   }
 
   Future<void> updatePassword(String newPassword) async {
@@ -145,5 +135,27 @@ class ProfileRepository {
 
   Future<void> signOut() async {
     await _supabaseClient.auth.signOut();
+  }
+
+  bool _isCompletedTransaction(dynamic row) {
+    if (row is! Map) return false;
+    final status = row['status']?.toString().trim().toLowerCase();
+    final paymentStatus = row['payment_status']
+        ?.toString()
+        .trim()
+        .toLowerCase();
+    const completedStatuses = {
+      'active',
+      'completed',
+      'complete',
+      'confirmed',
+      'paid',
+      'succeeded',
+    };
+
+    if (paymentStatus != null && paymentStatus.isNotEmpty) {
+      return completedStatuses.contains(paymentStatus);
+    }
+    return completedStatuses.contains(status);
   }
 }

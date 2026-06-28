@@ -58,13 +58,22 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
     setState(() => _isPaying = true);
     try {
       final email = Supabase.instance.client.auth.currentUser?.email ?? '';
-      
+
       // Check if this is a marketplace purchase, ShareHub purchase, or rental
       if (widget.isPurchase) {
-        // Marketplace purchase flow
-        final result = await _repository.processPurchase(
+        // Marketplace sale flow: sales are stored in rentals with transaction_type = sale.
+        final now = DateTime.now();
+        final result = await _repository.processRentalPayment(
+          rentalRequest: RentalRequestModel(
+            toolId: widget.tool.id,
+            startDate: now,
+            endDate: now,
+            totalAmount: widget.totalDue,
+            securityDeposit: 0,
+          ),
           tool: widget.tool,
           userEmail: email,
+          transactionType: 'sale',
         );
         if (!mounted) return;
         Navigator.pop(context, result);
@@ -185,9 +194,7 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
             }
 
             return SingleChildScrollView(
-              child: Column(
-                children: [summary, form],
-              ),
+              child: Column(children: [summary, form]),
             );
           },
         ),
@@ -421,12 +428,12 @@ class _PaymentForm extends StatelessWidget {
                     keyboardType: TextInputType.number,
                     prefixIcon: Remix.bank_card_line,
                     suffixText: 'VISA',
-                    inputFormatters: [
-                      CardNumberInputFormatter(),
-                    ],
+                    inputFormatters: [CardNumberInputFormatter()],
                     validator: (value) {
-                      final digits =
-                          (value ?? '').replaceAll(RegExp(r'\D'), '');
+                      final digits = (value ?? '').replaceAll(
+                        RegExp(r'\D'),
+                        '',
+                      );
                       if (digits.length < 12) {
                         return 'Enter a valid card number.';
                       }
@@ -442,12 +449,12 @@ class _PaymentForm extends StatelessWidget {
                           hintText: 'MM / YY',
                           keyboardType: TextInputType.datetime,
                           prefixIcon: Remix.calendar_event_line,
-                          inputFormatters: [
-                            ExpiryDateInputFormatter(),
-                          ],
+                          inputFormatters: [ExpiryDateInputFormatter()],
                           validator: (value) {
-                            final digits =
-                                (value ?? '').replaceAll(RegExp(r'\D'), '');
+                            final digits = (value ?? '').replaceAll(
+                              RegExp(r'\D'),
+                              '',
+                            );
                             if (digits.length != 4) {
                               return 'Use MM/YY.';
                             }
@@ -612,13 +619,22 @@ class _PaymentForm extends StatelessWidget {
                 spacing: 16,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('Powered by', style: TextStyle(color: Colors.grey.shade600)),
+                  Text(
+                    'Powered by',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
                   const Text(
                     'stripe',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
                   ),
                   Text('Terms', style: TextStyle(color: Colors.grey.shade700)),
-                  Text('Privacy', style: TextStyle(color: Colors.grey.shade700)),
+                  Text(
+                    'Privacy',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
                 ],
               ),
             ),
@@ -742,9 +758,13 @@ class _StripeField extends StatelessWidget {
                     ),
                   ),
             filled: true,
-            fillColor: enabled ? const Color(0xFFFBFCFE) : const Color(0xFFFFFBEA),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            fillColor: enabled
+                ? const Color(0xFFFBFCFE)
+                : const Color(0xFFFFFBEA),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 15,
+            ),
             errorMaxLines: 2,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -760,15 +780,24 @@ class _StripeField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF0570DE), width: 1.5),
+              borderSide: const BorderSide(
+                color: Color(0xFF0570DE),
+                width: 1.5,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE87171), width: 1.2),
+              borderSide: const BorderSide(
+                color: Color(0xFFE87171),
+                width: 1.2,
+              ),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE87171), width: 1.4),
+              borderSide: const BorderSide(
+                color: Color(0xFFE87171),
+                width: 1.4,
+              ),
             ),
           ),
         ),

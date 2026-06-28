@@ -4,6 +4,7 @@ import 'package:remixicon/remixicon.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
+import 'package:unitool_app/features/add_item/presentation/screens/add_item_master_screen.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/my_tools/data/my_tools_repository.dart';
 import 'package:unitool_app/features/my_tools/presentation/cubit/my_tools_cubit.dart';
@@ -183,6 +184,16 @@ class _MyToolCard extends StatelessWidget {
     }
   }
 
+  Future<void> _openUpdateFlow(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddItemMasterScreen(editTool: tool)),
+    );
+    if (context.mounted) {
+      context.read<MyToolsCubit>().loadTools();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final statusColor = tool.available ? AppColors.success : Colors.orange;
@@ -315,12 +326,12 @@ class _MyToolCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: null,
-                          icon: const Icon(Remix.check_line, size: 18),
-                          label: const Text('Your Item'),
+                          onPressed: () => _openUpdateFlow(context),
+                          icon: const Icon(Remix.edit_2_line, size: 18),
+                          label: const Text('Update'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.success.withOpacity(0.1),
-                            foregroundColor: AppColors.success,
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),

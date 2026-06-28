@@ -108,7 +108,8 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
       showSuccessDialog(
         context,
         title: 'Item Returned',
-        message: '"${item.title}" has been returned successfully.\nIt is now available for others to rent.',
+        message:
+            '"${item.title}" has been returned successfully.\nIt is now available for others to rent.',
         buttonText: 'OK',
       );
     } catch (error) {
@@ -116,6 +117,29 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
       showErrorDialog(
         context,
         title: 'Return Failed',
+        message: error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
+  Future<void> _removeRentalFromHistory(
+    BuildContext context,
+    OrderItemModel item,
+  ) async {
+    try {
+      await context.read<OrdersHistoryCubit>().removeRentalFromHistory(item.id);
+      if (!context.mounted) return;
+      showSuccessDialog(
+        context,
+        title: 'Removed',
+        message: '"${item.title}" was removed from your rental history.',
+        buttonText: 'OK',
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      showErrorDialog(
+        context,
+        title: 'Remove Failed',
         message: error.toString().replaceFirst('Exception: ', ''),
       );
     }
@@ -148,7 +172,11 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => OrdersHistoryCubit(_repository)..loadOrdersHistory(),
+      create: (context) {
+        final cubit = OrdersHistoryCubit(_repository)..loadOrdersHistory();
+        OrdersHistoryCubit.onOrdersChanged = cubit.loadOrdersHistory;
+        return cubit;
+      },
       child: Scaffold(
         backgroundColor: const Color(0xFFF7FAFA),
         appBar: AppBar(
@@ -195,6 +223,8 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
                           onItemTap: (item) => _openItemDetails(context, item),
                           onRentAgain: (item) => _rentAgain(context, item),
                           onReturnItem: (item) => _returnItem(context, item),
+                          onRemoveFromHistory: (item) =>
+                              _removeRentalFromHistory(context, item),
                           emptyTitle: 'No rentals yet',
                           emptySubtitle:
                               'Your active and completed rentals will appear here after you rent an item.',
@@ -230,6 +260,7 @@ class _OrdersList extends StatelessWidget {
     required this.onItemTap,
     required this.onRentAgain,
     this.onReturnItem,
+    this.onRemoveFromHistory,
     required this.emptyTitle,
     required this.emptySubtitle,
     required this.emptyIcon,
@@ -239,6 +270,7 @@ class _OrdersList extends StatelessWidget {
   final ValueChanged<OrderItemModel> onItemTap;
   final ValueChanged<OrderItemModel>? onRentAgain;
   final ValueChanged<OrderItemModel>? onReturnItem;
+  final ValueChanged<OrderItemModel>? onRemoveFromHistory;
   final String emptyTitle;
   final String emptySubtitle;
   final IconData emptyIcon;
@@ -267,6 +299,9 @@ class _OrdersList extends StatelessWidget {
           onReturnItem: onReturnItem == null
               ? null
               : () => onReturnItem!(items[index]),
+          onRemoveFromHistory: onRemoveFromHistory == null
+              ? null
+              : () => onRemoveFromHistory!(items[index]),
         ),
       ),
     );

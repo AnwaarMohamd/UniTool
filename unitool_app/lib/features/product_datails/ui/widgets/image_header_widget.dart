@@ -23,18 +23,25 @@ class ImageHeaderWidget extends StatelessWidget {
           ),
           child: Hero(
             tag: heroTag ?? 'tool-img-${tool.id}',
-            child: Image.network(
-              tool.imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: Colors.grey.shade200,
-                child: const Icon(
-                  Remix.image_line,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  tool.imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade200,
+                    child: const Icon(
+                      Remix.image_line,
 
-                  color: Colors.grey,
-                  size: 40,
+                      color: Colors.grey,
+                      size: 40,
+                    ),
+                  ),
                 ),
-              ),
+                if (!tool.available)
+                  Container(color: Colors.black.withValues(alpha: 0.28)),
+              ],
             ),
           ),
         ),

@@ -1,23 +1,22 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:remixicon/remixicon.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/helpers/success_dialog.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/core/helpers/error_dialog.dart';
 import 'package:unitool_app/shared/widgets/payment_success_dialog.dart';
 import 'package:unitool_app/features/share_hub/presentation/cubit/share_hub_cubit.dart';
+import 'package:unitool_app/features/share_hub/presentation/screens/create_offer_screen.dart';
 import 'package:unitool_app/features/share_hub/domain/entities/share_hub_request.dart';
 import 'package:unitool_app/features/share_hub/domain/entities/share_hub_offer.dart';
 import 'package:unitool_app/features/checkout/data/repos/checkout_repository.dart';
 import 'package:unitool_app/features/checkout/presentation/screens/stripe_checkout_screen.dart';
 import 'package:unitool_app/features/messaging/presentation/chat_screen.dart';
-import 'package:unitool_app/features/messaging/data/messaging_repository.dart';
 import 'package:unitool_app/features/messaging/data/conversation_model.dart';
 import 'package:unitool_app/features/notifications/data/notification_repository.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
@@ -25,10 +24,7 @@ import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 class NeedDetailsScreen extends StatefulWidget {
   final String needId;
 
-  const NeedDetailsScreen({
-    super.key,
-    required this.needId,
-  });
+  const NeedDetailsScreen({super.key, required this.needId});
 
   @override
   State<NeedDetailsScreen> createState() => _NeedDetailsScreenState();
@@ -38,10 +34,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     with TickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
-  final _messagingRepository = MessagingRepository();
   final _notificationRepository = NotificationRepository();
-  bool _isLiked = false;
-  bool _isSaved = false;
 
   @override
   void initState() {
@@ -67,72 +60,37 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     await cubit.getRequestById(widget.needId);
     await cubit.loadOffers(widget.needId);
     await cubit.loadLikedRequests();
-    final state = cubit.state;
-    if (mounted) {
-      setState(() {
-        _isLiked = state.likedRequests.contains(widget.needId);
-      });
-    }
   }
 
   Future<void> _makeOffer() async {
     final cubit = context.read<ShareHubCubit>();
     final request = cubit.state.selectedRequest;
     if (request == null) return;
+    if (request.status == RequestStatus.completed) return;
 
-    // Show offer creation dialog
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => _OfferCreationDialog(needId: widget.needId),
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final alreadySubmitted = cubit.state.offers.any(
+      (offer) => offer.needId == widget.needId && offer.userId == currentUserId,
+    );
+    if (alreadySubmitted) return;
+
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: CreateOfferScreen(needId: widget.needId),
+        ),
+      ),
     );
 
-    if (result != null && mounted) {
-      try {
-        await cubit.createOffer(
-          needId: widget.needId,
-          price: result['price'] as double?,
-          offerType: result['offerType'] == 'Rental' ? OfferType.rental : OfferType.sale,
-          productName: result['productName'] as String,
-          productDescription: result['productDescription'] as String? ?? '',
-          productImages: result['productImages'] as List<String>? ?? [],
-        );
-
-        if (mounted) {
-          showSuccessDialog(
-            context,
-            title: 'Offer Created!',
-            message: 'Your offer has been submitted successfully. The need owner will review it.',
-            buttonText: 'OK',
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          showErrorDialog(
-            context,
-            title: 'Error',
-            message: 'Failed to create offer: $e',
-          );
-        }
-      }
+    if (created == true && mounted) {
+      await cubit.loadOffers(widget.needId);
+      await cubit.refreshRequest(widget.needId);
     }
   }
 
   Future<void> _toggleLike() async {
     await context.read<ShareHubCubit>().toggleLike(widget.needId);
-    final cubit = context.read<ShareHubCubit>();
-    if (mounted) {
-      setState(() => _isLiked = cubit.state.likedRequests.contains(widget.needId));
-    }
-  }
-
-  Future<void> _toggleSave() async {
-    final cubit = context.read<ShareHubCubit>();
-    if (_isSaved) {
-      await cubit.unsaveNeed(widget.needId);
-    } else {
-      await cubit.saveNeed(widget.needId);
-    }
-    if (mounted) setState(() => _isSaved = !_isSaved);
   }
 
   Future<void> _reportNeed() async {
@@ -188,6 +146,9 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
   }
 
   Future<void> _acceptOffer(ShareHubOffer offer) async {
+    final request = context.read<ShareHubCubit>().state.selectedRequest;
+    if (request?.status == RequestStatus.completed) return;
+
     // Show confirmation popup first
     final confirmed = await showDialog<bool>(
       context: context,
@@ -195,7 +156,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Confirm Purchase'),
         content: Text(
-          'You are about to purchase "${offer.productName}" for ${offer.price != null ? 'EGP ${offer.price!.toStringAsFixed(2)}' : 'agreed price'}.\n\n'
+          'You are about to purchase "${offer.displayTitle}" for ${offer.price != null ? 'EGP ${offer.price!.toStringAsFixed(2)}' : 'agreed price'}.\n\n'
           'This will reject all other offers. Do you want to proceed?',
         ),
         actions: [
@@ -221,40 +182,32 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     if (confirmed != true || !mounted) return;
 
     try {
-      // Accept the offer (rejects others)
-      await context.read<ShareHubCubit>().acceptOffer(widget.needId, offer.id);
-
-      // Send notification to offer sender
-      try {
-        await _notificationRepository.createNotification(
-          userId: offer.userId,
-          type: 'offer_accepted',
-          content: 'Your "${offer.productName}" offer has been accepted! The buyer will contact you.',
-          actorId: Supabase.instance.client.auth.currentUser?.id,
-          itemId: widget.needId,
-        );
-      } catch (_) {}
-
       // Show payment confirmation popup (similar to rental flow)
       if (mounted) {
         final paymentConfirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (paymentCtx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             title: const Text('Complete Payment'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Item: ${offer.productName}',
+                  'Item: ${offer.displayTitle}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Amount: EGP ${offer.price?.toStringAsFixed(2) ?? '0.00'}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.success),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.success,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 const Text(
@@ -299,13 +252,16 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
   }
 
   Future<void> _rejectOffer(ShareHubOffer offer) async {
+    final request = context.read<ShareHubCubit>().state.selectedRequest;
+    if (request?.status == RequestStatus.completed) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Reject Offer?'),
         content: Text(
-          'Reject "${offer.productName}" from ${offer.userName}? They will be notified.',
+          'Reject "${offer.displayTitle}" from ${offer.userName}? They will be notified.',
         ),
         actions: [
           TextButton(
@@ -329,16 +285,18 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
 
     if (confirmed == true && mounted) {
       try {
-        await context
-            .read<ShareHubCubit>()
-            .updateOfferStatus(offer.id, OfferStatus.rejected);
+        await context.read<ShareHubCubit>().updateOfferStatus(
+          offer.id,
+          OfferStatus.rejected,
+        );
 
         // Send notification to offer sender
         try {
           await _notificationRepository.createNotification(
             userId: offer.userId,
             type: 'offer_rejected',
-            content: 'Your "${offer.productName}" offer was not selected. Keep looking for other opportunities!',
+            content:
+                'Your "${offer.displayTitle}" offer was not selected. Keep looking for other opportunities!',
             actorId: Supabase.instance.client.auth.currentUser?.id,
             itemId: widget.needId,
           );
@@ -348,7 +306,8 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
           showSuccessDialog(
             context,
             title: 'Offer Rejected',
-            message: 'The offer has been rejected and the student has been notified.',
+            message:
+                'The offer has been rejected and the student has been notified.',
             buttonText: 'Done',
           );
         }
@@ -379,18 +338,18 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
           builder: (_) => StripeCheckoutScreen(
             tool: ToolModel(
               id: offer.id,
-              title: offer.productName,
-              description: offer.productDescription,
+              title: offer.displayTitle,
+              description: offer.message,
               price: offer.price ?? 0,
               rentalPeriod: 'Purchase',
               condition: 'N/A',
-              imageUrl: offer.productImages.isNotEmpty ? offer.productImages.first : 'https://placehold.co/600x400/png',
+              imageUrl: offer.imageUrl ?? 'https://placehold.co/600x400/png',
               category: request.category,
               location: request.userUniversity,
               available: true,
-              ownerName: offer.userName ?? 'Unknown',
+              ownerName: offer.userName,
               ownerUniversity: offer.userUniversity,
-              ownerAvatar: 'https://ui-avatars.com/api/?name=${offer.userName ?? 'User'}',
+              ownerAvatar: 'https://ui-avatars.com/api/?name=${offer.userName}',
             ),
             shareHubOffer: offer,
             totalDue: offer.price ?? 0,
@@ -400,18 +359,25 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
 
       if (result == null || !mounted) return;
 
-      // Update request status to accepted
-      await context
-          .read<ShareHubCubit>()
-          .repo
-          .updateRequest(widget.needId, {'status': 'accepted'});
+      // Complete the ShareHub flow only after checkout succeeds.
+      await context.read<ShareHubCubit>().acceptOffer(widget.needId, offer.id);
 
       // Send notification to seller
       try {
         await _notificationRepository.createNotification(
           userId: offer.userId,
+          type: 'offer_accepted',
+          content:
+              'Your "${offer.displayTitle}" offer has been accepted and paid.',
+          actorId: currentUser.id,
+          itemId: widget.needId,
+          conversationId: result.conversationId,
+        );
+        await _notificationRepository.createNotification(
+          userId: offer.userId,
           type: 'payment_received',
-          content: 'Payment received for "${offer.productName}". Please proceed.',
+          content:
+              'Payment received for "${offer.displayTitle}". Please proceed.',
           actorId: currentUser.id,
           itemId: widget.needId,
           conversationId: result.conversationId,
@@ -439,16 +405,31 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     }
   }
 
-  Future<void> _openChat(
-      String conversationId, ShareHubOffer offer, ShareHubRequest request) async {
-    if (!mounted) return;
+  Future<void> _shareNeed(ShareHubRequest request) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final title = 'ShareHub need: ${request.category}';
+    final details = [
+      title,
+      if (request.description.trim().isNotEmpty) request.description.trim(),
+    ].join('\n\n');
 
-    try {
-      await _messagingRepository.sendMessage(
-        conversationId: conversationId,
-        content: 'You are now discussing this item: ${offer.productName}',
-      );
-    } catch (_) {}
+    await SharePlus.instance.share(
+      ShareParams(
+        text: details,
+        subject: title,
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
+
+  Future<void> _openChat(
+    String conversationId,
+    ShareHubOffer offer,
+    ShareHubRequest request,
+  ) async {
+    if (!mounted) return;
 
     Navigator.push(
       context,
@@ -459,9 +440,9 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
           avatarUrl: null,
           paymentSuccessful: true,
           productInfo: ProductChatInfo(
-            productName: offer.productName,
+            productName: offer.displayTitle,
             productPrice: offer.price ?? 0,
-            productImage: offer.productImages.isNotEmpty ? offer.productImages.first : null,
+            productImage: offer.imageUrl,
             sellerName: offer.userName,
             offerType: offer.offerType.displayName,
           ),
@@ -488,8 +469,10 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                 children: [
                   Icon(Remix.inbox_line, size: 64, color: AppColors.grey),
                   const SizedBox(height: 16),
-                  Text('Need not found',
-                      style: TextStyle(color: AppColors.grey, fontSize: 16)),
+                  Text(
+                    'Need not found',
+                    style: TextStyle(color: AppColors.grey, fontSize: 16),
+                  ),
                 ],
               ),
             );
@@ -497,13 +480,22 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
 
           final isOwner = _isCurrentUserOwner(request);
           final offers = state.offers;
-          final isAccepted = request.status == RequestStatus.accepted ||
-              request.status == RequestStatus.completed;
+          final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+          final hasSubmittedOffer = offers.any(
+            (offer) =>
+                offer.needId == widget.needId && offer.userId == currentUserId,
+          );
+          final isCompleted = request.status == RequestStatus.completed;
+          final isLiked = state.likedRequests.contains(widget.needId);
+          final isAccepted =
+              request.status == RequestStatus.accepted || isCompleted;
 
           return CustomScrollView(
             slivers: [
               _buildSliverAppBar(request),
-              SliverToBoxAdapter(child: _buildNeedContent(request, isOwner, isAccepted)),
+              SliverToBoxAdapter(
+                child: _buildNeedContent(request, isOwner, isAccepted, isLiked),
+              ),
               SliverToBoxAdapter(child: _buildDividerWithLabel('OFFERS')),
               if (state.isLoadingOffers)
                 const SliverToBoxAdapter(
@@ -516,8 +508,14 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                 SliverToBoxAdapter(child: _buildEmptyOffers(isOwner))
               else
                 ..._buildOffersSlivers(offers, isOwner, isAccepted),
-              if (!isOwner && !isAccepted)
-                SliverToBoxAdapter(child: _buildMakeOfferButton()),
+              if (isCompleted)
+                SliverToBoxAdapter(child: _buildCompletedButton())
+              else if (!isOwner)
+                SliverToBoxAdapter(
+                  child: _buildMakeOfferButton(
+                    hasSubmittedOffer: hasSubmittedOffer,
+                  ),
+                ),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
             ],
           );
@@ -592,20 +590,9 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               color: AppColors.background,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Remix.share_line,
-              size: 18,
-              color: AppColors.text,
-            ),
+            child: Icon(Remix.share_line, size: 18, color: AppColors.text),
           ),
-          onPressed: () {
-            showSuccessDialog(
-              context,
-              title: 'Share',
-              message: 'Share feature coming soon!',
-              buttonText: 'OK',
-            );
-          },
+          onPressed: () => _shareNeed(request),
         ),
         IconButton(
           icon: Container(
@@ -614,11 +601,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               color: AppColors.background,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Remix.more_2_line,
-              size: 18,
-              color: AppColors.text,
-            ),
+            child: Icon(Remix.more_2_line, size: 18, color: AppColors.text),
           ),
           onPressed: _reportNeed,
         ),
@@ -628,7 +611,11 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
   }
 
   Widget _buildNeedContent(
-      ShareHubRequest request, bool isOwner, bool isAccepted) {
+    ShareHubRequest request,
+    bool isOwner,
+    bool isAccepted,
+    bool isLiked,
+  ) {
     return FadeInUp(
       duration: const Duration(milliseconds: 300),
       child: Padding(
@@ -651,12 +638,6 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                   color: _getStatusColor(request.status),
                   icon: _getStatusIcon(request.status),
                 ),
-                if (isAccepted)
-                  _PremiumBadge(
-                    label: 'Accepted',
-                    color: AppColors.success,
-                    icon: Remix.check_double_line,
-                  ),
               ],
             ),
             const SizedBox(height: 20),
@@ -667,10 +648,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    Colors.white,
-                    AppColors.primary.withOpacity(0.03),
-                  ],
+                  colors: [Colors.white, AppColors.primary.withOpacity(0.03)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -760,11 +738,11 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               children: [
                 Expanded(
                   child: _StatCard(
-                    icon: _isLiked ? Remix.heart_fill : Remix.heart_line,
+                    icon: isLiked ? Remix.heart_fill : Remix.heart_line,
                     value: '${request.likesCount}',
                     label: 'Likes',
                     color: AppColors.error,
-                    isActive: _isLiked,
+                    isActive: isLiked,
                     onTap: _toggleLike,
                   ),
                 ),
@@ -776,17 +754,6 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                     label: 'Offers',
                     color: AppColors.accent,
                     isActive: false,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _StatCard(
-                    icon: _isSaved ? Remix.bookmark_fill : Remix.bookmark_line,
-                    value: _isSaved ? 'Saved' : 'Save',
-                    label: '',
-                    color: AppColors.primary,
-                    isActive: _isSaved,
-                    onTap: _toggleSave,
                   ),
                 ),
               ],
@@ -848,18 +815,6 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                     label: 'Posted',
                     value: _formatDate(request.createdAt),
                   ),
-                  const SizedBox(height: 12),
-                  _DetailRow(
-                    icon: Remix.global_line,
-                    label: 'University',
-                    value: request.userUniversity,
-                  ),
-                  const SizedBox(height: 12),
-                  _DetailRow(
-                    icon: Remix.group_line,
-                    label: 'Offers Received',
-                    value: '${request.offersCount} offer(s)',
-                  ),
                 ],
               ),
             ),
@@ -871,10 +826,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    Colors.white,
-                    AppColors.primary.withOpacity(0.03),
-                  ],
+                  colors: [Colors.white, AppColors.primary.withOpacity(0.03)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -925,7 +877,10 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                         height: 56,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [AppColors.primary, AppColors.primary.withOpacity(0.8)],
+                            colors: [
+                              AppColors.primary,
+                              AppColors.primary.withOpacity(0.8),
+                            ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -979,24 +934,6 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                                       color: AppColors.grey,
                                     ),
                                     overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Remix.time_line,
-                                  size: 13,
-                                  color: AppColors.grey,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _formatDate(request.createdAt),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.grey,
                                   ),
                                 ),
                               ],
@@ -1090,7 +1027,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -1132,19 +1069,45 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
   }
 
   List<Widget> _buildOffersSlivers(
-      List<ShareHubOffer> offers, bool isOwner, bool isAccepted) {
-    final acceptedOffer = offers.where((o) => o.status == OfferStatus.accepted).firstOrNull;
+    List<ShareHubOffer> offers,
+    bool isOwner,
+    bool isAccepted,
+  ) {
+    final acceptedOffer = offers
+        .where((o) => o.status == OfferStatus.accepted)
+        .firstOrNull;
+
+    if (!isOwner) {
+      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      return [
+        for (var i = 0; i < offers.length; i++)
+          SliverToBoxAdapter(
+            child: FadeInUp(
+              duration: Duration(milliseconds: 300 + (i * 80)),
+              child: _ViewerOfferCard(
+                offer: offers[i],
+                isCurrentUserOffer: offers[i].userId == currentUserId,
+              ),
+            ),
+          ),
+      ];
+    }
+
     final pendingOrRelevant = isOwner
         ? offers
-        : offers.where((o) => o.status == OfferStatus.accepted || o.status == OfferStatus.pending).toList();
+        : offers
+              .where(
+                (o) =>
+                    o.status == OfferStatus.accepted ||
+                    o.status == OfferStatus.pending,
+              )
+              .toList();
 
     final cards = <Widget>[];
 
     if (acceptedOffer != null) {
       cards.add(
-        SliverToBoxAdapter(
-          child: _buildAcceptedBanner(acceptedOffer, isOwner),
-        ),
+        SliverToBoxAdapter(child: _buildAcceptedBanner(acceptedOffer, isOwner)),
       );
     }
 
@@ -1158,16 +1121,12 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
         SliverToBoxAdapter(
           child: FadeInUp(
             duration: Duration(milliseconds: 300 + (i * 80)),
-            child: isOwner
-                ? _OwnerOfferCard(
-                    offer: offer,
-                    onAccept: () => _acceptOffer(offer),
-                    onReject: () => _rejectOffer(offer),
-                  )
-                : _BuyerOfferCard(
-                    offer: offer,
-                    isPaymentCompleted: isAcceptedCard,
-                  ),
+            child: _OwnerOfferCard(
+              offer: offer,
+              onAccept: () => _acceptOffer(offer),
+              onReject: () => _rejectOffer(offer),
+              actionsEnabled: !isAccepted,
+            ),
           ),
         ),
       );
@@ -1194,9 +1153,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.success.withOpacity(0.25),
-            ),
+            border: Border.all(color: AppColors.success.withOpacity(0.25)),
           ),
           child: Row(
             children: [
@@ -1228,7 +1185,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                     const SizedBox(height: 4),
                     Text(
                       isOwner
-                          ? 'You accepted "${acceptedOffer.productName}". Proceed to arrange payment.'
+                          ? 'You accepted "${acceptedOffer.displayTitle}". Proceed to arrange payment.'
                           : 'Your offer was accepted! The owner will contact you.',
                       style: TextStyle(
                         fontSize: 12,
@@ -1246,7 +1203,38 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     );
   }
 
-  Widget _buildMakeOfferButton() {
+  Widget _buildCompletedButton() {
+    return FadeInUp(
+      duration: const Duration(milliseconds: 500),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: SizedBox(
+          width: double.infinity,
+          height: 60,
+          child: ElevatedButton.icon(
+            onPressed: null,
+            icon: const Icon(Remix.check_double_line, size: 22),
+            label: const Text(
+              'Completed',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            style: ElevatedButton.styleFrom(
+              disabledBackgroundColor: AppColors.grey.withOpacity(0.35),
+              disabledForegroundColor: AppColors.grey,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              elevation: 0,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMakeOfferButton({required bool hasSubmittedOffer}) {
+    final isDisabled = hasSubmittedOffer;
+
     return FadeInUp(
       duration: const Duration(milliseconds: 500),
       child: Padding(
@@ -1254,19 +1242,18 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
         child: AnimatedBuilder(
           animation: _pulseAnimation,
           builder: (context, child) {
-            return Transform.scale(
-              scale: _pulseAnimation.value,
-              child: child,
-            );
+            return Transform.scale(scale: _pulseAnimation.value, child: child);
           },
           child: SizedBox(
             width: double.infinity,
             height: 60,
             child: ElevatedButton(
-              onPressed: _makeOffer,
+              onPressed: isDisabled ? null : _makeOffer,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.success.withOpacity(0.18),
+                disabledForegroundColor: AppColors.success,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -1276,11 +1263,14 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Remix.add_circle_line, size: 22),
+                  Icon(
+                    isDisabled ? Remix.check_line : Remix.add_circle_line,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    'Make an Offer',
-                    style: TextStyle(
+                    isDisabled ? 'Offer Submitted' : 'Make an Offer',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1360,7 +1350,6 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
   }
 }
-
 // ============================================
 // PREMIUM BADGE WIDGET
 // ============================================
@@ -1465,11 +1454,7 @@ class _StatCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(
-              icon,
-              size: 22,
-              color: isActive ? color : AppColors.grey,
-            ),
+            Icon(icon, size: 22, color: isActive ? color : AppColors.grey),
             const SizedBox(height: 6),
             Text(
               value,
@@ -1482,10 +1467,7 @@ class _StatCard extends StatelessWidget {
             if (label.isNotEmpty)
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.grey,
-                ),
+                style: TextStyle(fontSize: 11, color: AppColors.grey),
               ),
           ],
         ),
@@ -1552,22 +1534,23 @@ class _DetailRow extends StatelessWidget {
 }
 
 // ============================================
-// BUYER (NON-OWNER) OFFER CARD - BLURRED
+// OWNER OFFER CARD
 // ============================================
 
-class _BuyerOfferCard extends StatelessWidget {
-  final ShareHubOffer offer;
-  final bool isPaymentCompleted;
-
-  const _BuyerOfferCard({
+class _ViewerOfferCard extends StatelessWidget {
+  const _ViewerOfferCard({
     required this.offer,
-    this.isPaymentCompleted = false,
+    required this.isCurrentUserOffer,
   });
+
+  final ShareHubOffer offer;
+  final bool isCurrentUserOffer;
 
   @override
   Widget build(BuildContext context) {
-    final shouldShowBlur = !isPaymentCompleted;
-    final isCurrentUser = Supabase.instance.client.auth.currentUser?.id == offer.userId;
+    if (!isCurrentUserOffer) {
+      return _LockedOfferCard();
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1576,12 +1559,7 @@ class _BuyerOfferCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: offer.status == OfferStatus.accepted
-                ? AppColors.success.withOpacity(0.4)
-                : AppColors.border,
-            width: offer.status == OfferStatus.accepted ? 1.5 : 1,
-          ),
+          border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.04),
@@ -1590,235 +1568,313 @@ class _BuyerOfferCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Main content
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                // Header
-                Row(
-                  children: [
-                    // Avatar
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.primary,
-                            AppColors.primary.withOpacity(0.8),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          _getInitials(offer.userName),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.primary,
+                        AppColors.primary.withOpacity(0.8),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      _initials(offer.userName),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            offer.userName,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.text,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        offer.userName,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Your offer',
+                        style: TextStyle(fontSize: 12, color: AppColors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+                _OfferStatusBadge(status: offer.status),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: offer.imageUrl != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            offer.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              Remix.image_line,
+                              color: AppColors.primary,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Icon(Remix.school_line, size: 12, color: AppColors.grey),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  offer.userUniversity,
-                                  style: TextStyle(fontSize: 11, color: AppColors.grey),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (offer.status == OfferStatus.accepted)
-                      _OfferStatusBadge(status: offer.status),
-                  ],
+                        )
+                      : Icon(Remix.shopping_bag_line, color: AppColors.primary),
                 ),
-                const SizedBox(height: 14),
-
-                // Offer Type & Price Row
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: offer.offerType == OfferType.sale
-                            ? AppColors.primary.withOpacity(0.1)
-                            : AppColors.accent.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        offer.displayTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Icon(
-                            offer.offerType == OfferType.sale
-                                ? Remix.shopping_bag_line
-                                : Remix.calendar_line,
-                            size: 13,
+                          _OfferMiniBadge(
+                            label: offer.offerType.displayName,
                             color: offer.offerType == OfferType.sale
                                 ? AppColors.primary
                                 : AppColors.accent,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            offer.offerType.displayName,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: offer.offerType == OfferType.sale
-                                  ? AppColors.primary
-                                  : AppColors.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Remix.time_line, size: 12, color: AppColors.grey),
-                    const SizedBox(width: 4),
-                    Text(
-                      _formatRelativeTime(offer.createdAt),
-                      style: TextStyle(fontSize: 11, color: AppColors.grey),
-                    ),
-                    const Spacer(),
-                    if (offer.price != null && !shouldShowBlur)
-                      Text(
-                        'EGP ${offer.price!.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.success,
-                        ),
-                      ),
-                  ],
-                ),
-
-                // Product name
-                const SizedBox(height: 8),
-                if (!shouldShowBlur)
-                  Text(
-                    offer.productName,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-              ],
-            ),
-
-            // Blur overlay for non-accepted offers
-            if (shouldShowBlur && !isCurrentUser)
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: BackdropFilter(
-                    filter: _blurFilter(),
-                    child: Container(
-                      color: Colors.white.withOpacity(0.3),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Remix.lock_line,
-                              size: 28,
-                              color: AppColors.accent,
-                            ),
-                            const SizedBox(height: 6),
+                          if (offer.rentalPeriod != null &&
+                              offer.rentalPeriod!.trim().isNotEmpty)
                             Text(
-                              'Available after\npayment is completed',
-                              textAlign: TextAlign.center,
+                              offer.rentalPeriod!,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.accent,
-                                height: 1.3,
+                                fontSize: 12,
+                                color: AppColors.grey,
                               ),
                             ),
-                          ],
-                        ),
+                          if (offer.price != null)
+                            Text(
+                              'EGP ${offer.price!.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.success,
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              ),
-
-            // If it's the current user's own offer, show their own status
-            if (isCurrentUser && shouldShowBlur)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: _OfferStatusBadge(status: offer.status),
-              ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  ImageFilter _blurFilter() {
-    // Use a moderate blur effect
-    return ImageFilter.blur(sigmaX: 6, sigmaY: 6);
-  }
-
-  String _getInitials(String name) {
+  String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
     final letters = parts.take(2).map((p) => p[0].toUpperCase()).join();
     return letters.isEmpty ? 'U' : letters;
   }
+}
 
-  String _formatRelativeTime(DateTime dateTime) {
-    final now = DateTime.now();
-    final diff = now.difference(dateTime);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+class _LockedOfferCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: 148,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      _SkeletonBlock(width: 44, height: 44, radius: 22),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            _SkeletonBlock(width: 130, height: 14),
+                            SizedBox(height: 8),
+                            _SkeletonBlock(width: 90, height: 10),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: const [
+                      _SkeletonBlock(width: 56, height: 56, radius: 14),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _SkeletonBlock(width: double.infinity, height: 14),
+                            SizedBox(height: 10),
+                            _SkeletonBlock(width: 120, height: 12),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+                child: Container(color: Colors.white.withOpacity(0.62)),
+              ),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Remix.lock_line,
+                    color: AppColors.accent,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "You're not allowed to see others' offers.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
-// ============================================
-// OWNER OFFER CARD
-// ============================================
+class _OfferMiniBadge extends StatelessWidget {
+  const _OfferMiniBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonBlock extends StatelessWidget {
+  const _SkeletonBlock({
+    required this.width,
+    required this.height,
+    this.radius = 8,
+  });
+
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.border,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
 
 class _OwnerOfferCard extends StatefulWidget {
   final ShareHubOffer offer;
   final VoidCallback onAccept;
   final VoidCallback onReject;
+  final bool actionsEnabled;
 
   const _OwnerOfferCard({
     required this.offer,
     required this.onAccept,
     required this.onReject,
+    this.actionsEnabled = true,
   });
 
   @override
@@ -1854,6 +1910,7 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
   Widget build(BuildContext context) {
     final offer = widget.offer;
     final isPending = offer.status == OfferStatus.pending;
+    final canAct = isPending && widget.actionsEnabled;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1878,8 +1935,8 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
               color: isPending
                   ? AppColors.primary.withOpacity(0.2)
                   : offer.status == OfferStatus.accepted
-                      ? AppColors.success.withOpacity(0.3)
-                      : AppColors.border,
+                  ? AppColors.success.withOpacity(0.3)
+                  : AppColors.border,
               width: isPending ? 1.5 : 1,
             ),
             boxShadow: [
@@ -1938,12 +1995,19 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            Icon(Remix.school_line, size: 12, color: AppColors.grey),
+                            Icon(
+                              Remix.school_line,
+                              size: 12,
+                              color: AppColors.grey,
+                            ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 offer.userUniversity,
-                                style: TextStyle(fontSize: 11, color: AppColors.grey),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.grey,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1967,11 +2031,11 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                       color: AppColors.primary.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: offer.productImages.isNotEmpty
+                    child: offer.imageUrl != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: Image.network(
-                              offer.productImages.first,
+                              offer.imageUrl!,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => Icon(
                                 Remix.image_line,
@@ -1990,7 +2054,7 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          offer.productName,
+                          offer.displayTitle,
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -2001,7 +2065,10 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: offer.offerType == OfferType.sale
                                     ? AppColors.primary.withOpacity(0.1)
@@ -2049,35 +2116,18 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                     Divider(color: AppColors.border.withOpacity(0.5)),
                     const SizedBox(height: 14),
 
-                    if (offer.productDescription.isNotEmpty) ...[
+                    if (offer.message.isNotEmpty) ...[
                       _buildInfoSection(
                         icon: Remix.file_text_line,
                         title: 'Description',
-                        content: offer.productDescription,
+                        content: offer.message,
                       ),
                       const SizedBox(height: 12),
-                    ],
-
-                    if (offer.productImages.length > 1) ...[
-                      _buildInfoSection(
-                        icon: Remix.image_line,
-                        title: 'Images (${offer.productImages.length})',
-                        content: 'Tap to view all images',
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-
-                    if (offer.message != null && offer.message!.isNotEmpty) ...[
-                      _buildInfoSection(
-                        icon: Remix.message_line,
-                        title: 'Note',
-                        content: offer.message!,
-                      ),
                     ],
 
                     const SizedBox(height: 16),
 
-                    if (isPending)
+                    if (canAct)
                       Row(
                         children: [
                           Expanded(
@@ -2091,7 +2141,9 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                               ),
                             ),
                           ),
@@ -2108,11 +2160,33 @@ class _OwnerOfferCardState extends State<_OwnerOfferCard>
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                               ),
                             ),
                           ),
                         ],
+                      )
+                    else if (isPending && !widget.actionsEnabled)
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: null,
+                          icon: const Icon(Remix.check_double_line, size: 18),
+                          label: const Text('Completed'),
+                          style: ElevatedButton.styleFrom(
+                            disabledBackgroundColor: AppColors.grey.withOpacity(
+                              0.25,
+                            ),
+                            disabledForegroundColor: AppColors.grey,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -2299,320 +2373,6 @@ class _ReportOption extends StatelessWidget {
       title: Text(label),
       onTap: onTap,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    );
-  }
-}
-
-// ============================================
-// OFFER CREATION DIALOG
-// ============================================
-
-class _OfferCreationDialog extends StatefulWidget {
-  final String needId;
-
-  const _OfferCreationDialog({required this.needId});
-
-  @override
-  State<_OfferCreationDialog> createState() => _OfferCreationDialogState();
-}
-
-class _OfferCreationDialogState extends State<_OfferCreationDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _productNameController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _priceController = TextEditingController();
-  OfferType _selectedOfferType = OfferType.sale;
-  String? _selectedImagePath;
-  bool _isUploading = false;
-
-  @override
-  void dispose() {
-    _productNameController.dispose();
-    _descriptionController.dispose();
-    _priceController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickImage() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-      if (picked != null) {
-        setState(() => _selectedImagePath = picked.path);
-      }
-    } catch (_) {}
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-
-    final result = <String, dynamic>{
-      'productName': _productNameController.text.trim(),
-      'productDescription': _descriptionController.text.trim(),
-      'offerType': _selectedOfferType == OfferType.sale ? 'Sale' : 'Rental',
-    };
-
-    final priceText = _priceController.text.trim();
-    if (priceText.isNotEmpty) {
-      result['price'] = double.tryParse(priceText) ?? 0.0;
-    }
-
-    // Pass image path (will be uploaded server-side)
-    if (_selectedImagePath != null) {
-      result['productImages'] = [_selectedImagePath];
-    }
-
-    Navigator.pop(context, result);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text(
-        'Create Offer',
-        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-      ),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Offer Type Selector
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildTypeChip(
-                        label: 'Sale',
-                        icon: Remix.shopping_bag_line,
-                        isSelected: _selectedOfferType == OfferType.sale,
-                        onTap: () => setState(() => _selectedOfferType = OfferType.sale),
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildTypeChip(
-                        label: 'Rental',
-                        icon: Remix.calendar_line,
-                        isSelected: _selectedOfferType == OfferType.rental,
-                        onTap: () => setState(() => _selectedOfferType = OfferType.rental),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Product Name
-              TextFormField(
-                controller: _productNameController,
-                decoration: InputDecoration(
-                  labelText: 'Product/Service Name',
-                  hintText: 'What are you offering?',
-                  prefixIcon: Icon(Remix.edit_line, size: 20),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a product name';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Description
-              TextFormField(
-                controller: _descriptionController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'Describe your offer...',
-                  prefixIcon: Icon(Remix.file_text_line, size: 20),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Price
-              TextFormField(
-                controller: _priceController,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Price (EGP)',
-                  hintText: '0.00',
-                  prefixIcon: Icon(Remix.money_dollar_circle_line, size: 20),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                validator: (value) {
-                  if (value != null && value.isNotEmpty) {
-                    final price = double.tryParse(value);
-                    if (price == null || price < 0) {
-                      return 'Please enter a valid price';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Image Picker
-              GestureDetector(
-                onTap: _isUploading ? null : _pickImage,
-                child: Container(
-                  width: double.infinity,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: _selectedImagePath != null ? Colors.grey.shade100 : AppColors.background,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: _selectedImagePath != null ? AppColors.primary : AppColors.border,
-                      width: 1.5,
-                      strokeAlign: BorderSide.strokeAlignInside,
-                    ),
-                  ),
-                  child: _selectedImagePath != null
-                      ? Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.file(
-                                File(_selectedImagePath!),
-                                width: double.infinity,
-                                height: 120,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: GestureDetector(
-                                onTap: () => setState(() => _selectedImagePath = null),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.black54,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.close, size: 16, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 4,
-                              left: 4,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Remix.image_line, size: 12, color: Colors.white),
-                                    SizedBox(width: 4),
-                                    Text('1 image', style: TextStyle(fontSize: 10, color: Colors.white)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Remix.image_add_line, size: 28, color: AppColors.grey),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Add Image (optional)',
-                              style: TextStyle(fontSize: 12, color: AppColors.grey),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _submit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          child: const Text('Submit Offer'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTypeChip({
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected ? Colors.white : AppColors.text,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? Colors.white : AppColors.text,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

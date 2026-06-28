@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/constants/item_categories.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
@@ -6,9 +9,14 @@ import 'package:unitool_app/features/home/data/repos/home_repository.dart';
 import 'home_state.dart';
 
 class HomeCubit extends Cubit<HomeState> {
-  HomeCubit(this._repository) : super(HomeInitial());
+  HomeCubit(this._repository) : super(HomeInitial()) {
+    _watchItemAvailability();
+  }
+
+  static Future<void> Function()? onMarketplaceChanged;
 
   final HomeRepository _repository;
+  StreamSubscription<List<Map<String, dynamic>>>? _itemsSubscription;
   List<ToolModel> _cachedTools = [];
   String _userFaculty = 'Engineering';
   Set<String> _selectedCategories = {};
@@ -35,6 +43,34 @@ class HomeCubit extends Cubit<HomeState> {
       if (isClosed) return;
       emit(HomeError(error.toString()));
     }
+  }
+
+  void _watchItemAvailability() {
+    _itemsSubscription = Supabase.instance.client
+        .from('items')
+        .stream(primaryKey: ['id'])
+        .listen((rows) {
+          final availabilityById = <String, bool>{};
+          for (final row in rows) {
+            final id = row['id']?.toString();
+            if (id == null || !row.containsKey('available')) continue;
+            availabilityById[id] = row['available'] == true;
+          }
+          if (availabilityById.isEmpty || _cachedTools.isEmpty) return;
+
+          var changed = false;
+          _cachedTools = _cachedTools
+              .map((tool) {
+                final available = availabilityById[tool.id];
+                if (available == null || available == tool.available)
+                  return tool;
+                changed = true;
+                return tool.copyWith(available: available);
+              })
+              .toList(growable: false);
+
+          if (changed) _emitFilteredState();
+        });
   }
 
   void updateFilters({
@@ -153,5 +189,14 @@ class HomeCubit extends Cubit<HomeState> {
         categories: getCategories(),
       ),
     );
+  }
+
+  @override
+  Future<void> close() {
+    _itemsSubscription?.cancel();
+    if (onMarketplaceChanged == loadHomeContent) {
+      onMarketplaceChanged = null;
+    }
+    return super.close();
   }
 }

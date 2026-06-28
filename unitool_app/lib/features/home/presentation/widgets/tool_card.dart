@@ -26,8 +26,9 @@ class ToolCard extends StatelessWidget {
     final primaryTextColor = isUnavailable
         ? const Color(0xFF455154)
         : Colors.black;
-    final secondaryTextColor =
-        isUnavailable ? const Color(0xFF6A7578) : Colors.grey;
+    final secondaryTextColor = isUnavailable
+        ? const Color(0xFF6A7578)
+        : Colors.grey;
 
     return GestureDetector(
       onTap: () {
@@ -43,7 +44,9 @@ class ToolCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isUnavailable ? 0.08 : 0.04),
+              color: Colors.black.withValues(
+                alpha: isUnavailable ? 0.08 : 0.04,
+              ),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
@@ -94,6 +97,11 @@ class ToolCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: _AvailabilityPill(tool: tool),
+                ),
                 Positioned(
                   top: 8,
                   right: 8,
@@ -208,6 +216,35 @@ class ToolCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AvailabilityPill extends StatelessWidget {
+  const _AvailabilityPill({required this.tool});
+
+  final ToolModel tool;
+
+  @override
+  Widget build(BuildContext context) {
+    final isUnavailable = !tool.available;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isUnavailable
+            ? const Color(0xFF6A7578)
+            : const Color(0xFF16A34A),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        tool.availabilityLabel,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
         ),
       ),
     );

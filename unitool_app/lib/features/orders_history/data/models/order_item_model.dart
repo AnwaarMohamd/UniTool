@@ -42,6 +42,18 @@ class OrderItemModel {
     return !endOnly.isBefore(todayOnly);
   }
 
+  bool get isExpiredRental {
+    if (transactionType != 'rent' || rentalEndDate == null) return false;
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    final endOnly = DateTime(
+      rentalEndDate!.year,
+      rentalEndDate!.month,
+      rentalEndDate!.day,
+    );
+    return endOnly.isBefore(todayOnly);
+  }
+
   factory OrderItemModel.fromRental(
     Map<String, dynamic> rental,
     Map<String, dynamic>? item,
@@ -76,7 +88,10 @@ class OrderItemModel {
       category: item?['category']?.toString() ?? 'Shopping',
       imageUrl: _firstImageUrl(item),
       price: _numToDouble(
-        purchase['price'] ?? purchase['total_amount'] ?? purchase['amount'],
+        purchase['price'] ??
+            purchase['total_price'] ??
+            purchase['total_amount'] ??
+            purchase['amount'],
       ),
       transactionType: 'buy',
       date: _parseDate(purchase['created_at']) ?? DateTime.now(),

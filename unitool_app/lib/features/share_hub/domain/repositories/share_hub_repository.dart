@@ -10,7 +10,7 @@ abstract class ShareHubRepository {
     int limit = 20,
     int offset = 0,
   });
-  
+
   Future<ShareHubRequest> getRequestById(String requestId);
 
   Future<ShareHubRequest> createRequest({
@@ -18,57 +18,55 @@ abstract class ShareHubRepository {
     required NeedPriority priority,
     required String category,
   });
-  
+
   Future<void> updateRequest(String requestId, Map<String, dynamic> updates);
-  
+
   Future<void> deleteRequest(String requestId);
-  
+
   // Like operations
   Future<void> likeRequest(String requestId);
   Future<void> unlikeRequest(String requestId);
   Future<bool> hasLikedRequest(String requestId);
   Future<List<String>> getLikedRequestIds();
-  
+
   // Offer operations
   Future<List<ShareHubOffer>> getOffers(String requestId);
-  
+
   Future<ShareHubOffer> createOffer({
     required String needId,
-    required String productName,
-    required String productDescription,
+    required String message,
     required OfferType offerType,
     double? price,
-    String? message,
-    List<String> productImages = const [],
+    String? rentalPeriod,
+    String? imagePath,
   });
-  
+
   Future<void> updateOffer({
     required String offerId,
-    String? productName,
-    String? productDescription,
-    List<String>? productImages,
+    String? message,
+    String? imagePath,
     OfferType? offerType,
     double? price,
-    String? message,
+    String? rentalPeriod,
   });
-  
+
   Future<void> updateOfferStatus(String offerId, OfferStatus status);
-  
+
   Future<void> withdrawOffer(String offerId);
-  
+
   // Accept offer workflow
   Future<void> acceptOffer(String needId, String offerId);
-  
+
   // Saved needs operations
   Future<void> saveNeed(String needId);
   Future<void> unsaveNeed(String needId);
   Future<List<ShareHubRequest>> getSavedNeeds();
   Future<bool> isNeedSaved(String needId);
-  
+
   // Report operations
   Future<void> reportNeed(String needId, String reason);
   Future<void> reportOffer(String offerId, String reason);
-  
+
   // User operations
   Future<List<ShareHubRequest>> getMyRequests();
   Future<List<ShareHubOffer>> getMyOffers();

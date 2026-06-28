@@ -27,7 +27,11 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => ProfileCubit(ProfileRepository())..loadUserProfile(),
+      create: (context) {
+        final cubit = ProfileCubit(ProfileRepository())..loadUserProfile();
+        ProfileCubit.onDashboardChanged = cubit.loadUserProfile;
+        return cubit;
+      },
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -49,7 +53,6 @@ class ProfileScreen extends StatelessWidget {
                 title: 'Profile Updated',
                 message: state.message,
                 buttonText: 'OK',
-
               );
             }
           },
@@ -67,16 +70,18 @@ class ProfileScreen extends StatelessWidget {
                     final favoriteIds = favoritesState is FavoritesLoaded
                         ? favoritesState.favoriteIds
                         : context.read<FavoritesCubit>().favoriteIds;
-                    final allTools =
-                        homeState is HomeLoaded ? homeState.allTools : <ToolModel>[];
+                    final allTools = homeState is HomeLoaded
+                        ? homeState.allTools
+                        : <ToolModel>[];
                     final favoriteTools = allTools
                         .where((tool) => favoriteIds.contains(tool.id))
                         .toList();
 
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final horizontalPadding =
-                            constraints.maxWidth < 380 ? 14.0 : 20.0;
+                        final horizontalPadding = constraints.maxWidth < 380
+                            ? 14.0
+                            : 20.0;
 
                         return SingleChildScrollView(
                           padding: EdgeInsets.fromLTRB(
@@ -163,8 +168,9 @@ class ProfileScreen extends StatelessWidget {
                                         context: context,
                                         builder: (ctx) => AlertDialog(
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                           ),
                                           title: const Text('Sign Out'),
                                           content: const Text(
@@ -184,7 +190,8 @@ class ProfileScreen extends StatelessWidget {
                                           ],
                                         ),
                                       );
-                                      if (confirmed != true || !context.mounted) {
+                                      if (confirmed != true ||
+                                          !context.mounted) {
                                         return;
                                       }
                                       try {

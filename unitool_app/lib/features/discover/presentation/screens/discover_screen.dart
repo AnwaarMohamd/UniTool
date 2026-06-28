@@ -648,11 +648,7 @@ class _MarketplaceToolCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: _StatusPill(available: tool.available),
-                  ),
+                  Positioned(top: 10, left: 10, child: _StatusPill(tool: tool)),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -737,20 +733,20 @@ class _MarketplaceToolCard extends StatelessWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.available});
+  const _StatusPill({required this.tool});
 
-  final bool available;
+  final ToolModel tool;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: available ? Colors.green.shade600 : Colors.red.shade600,
+        color: tool.available ? Colors.green.shade600 : Colors.red.shade600,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        available ? 'Available' : 'Rented',
+        tool.availabilityLabel,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 10,

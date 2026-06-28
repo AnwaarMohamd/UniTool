@@ -12,14 +12,19 @@ import '../data/conversation_model.dart';
 import '../data/messaging_repository.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
+  ChatScreen({
     super.key,
     required this.conversationId,
     required this.title,
     this.avatarUrl,
     this.productInfo,
     this.paymentSuccessful = false, // New parameter
-  });
+  }) {
+    debugPrint(
+      '[ChatScreen] constructor: conversationId=$conversationId, title=$title, '
+      'paymentSuccessful=$paymentSuccessful, hasProductInfo=${productInfo != null}',
+    );
+  }
 
   final String conversationId;
   final String title;
@@ -37,12 +42,20 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollController = ScrollController();
   bool _isSending = false;
   bool _isMarkingRead = false;
+  late bool _isConversationUnlocked;
+  bool _attachmentsSupported = false;
   int _lastMessageCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _repository.markConversationRead(widget.conversationId);
+    debugPrint(
+      '[ChatScreen] initState: conversationId=${widget.conversationId}, '
+      'title=${widget.title}, paymentSuccessful=${widget.paymentSuccessful}',
+    );
+    _isConversationUnlocked = widget.paymentSuccessful;
+    _loadConversationAccess();
+    _markConversationReadOptimistically();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToBottom(force: true);
     });
@@ -57,7 +70,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _send() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || _isSending || !widget.paymentSuccessful) return; // Check paymentSuccessful
+    if (text.isEmpty || _isSending || !_isConversationUnlocked)
+      return; // Check paymentSuccessful
     setState(() => _isSending = true);
     try {
       _messageController.clear();
@@ -68,18 +82,15 @@ class _ChatScreenState extends State<ChatScreen> {
       _scrollToBottom(force: true);
     } catch (error) {
       if (!mounted) return;
-      showErrorDialog(
-        context,
-        title: 'Error',
-        message: error.toString(),
-      );
+      showErrorDialog(context, title: 'Error', message: error.toString());
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
   }
 
   Future<void> _sendAttachment(File file, String attachmentType) async {
-    if (_isSending || !widget.paymentSuccessful) return; // Check paymentSuccessful
+    if (_isSending || !_isConversationUnlocked || !_attachmentsSupported)
+      return; // Check paymentSuccessful
     setState(() => _isSending = true);
     try {
       final url = await _repository.uploadChatAttachment(
@@ -97,11 +108,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _scrollToBottom(force: true);
     } catch (error) {
       if (!mounted) return;
-      showErrorDialog(
-        context,
-        title: 'Error',
-        message: error.toString(),
-      );
+      showErrorDialog(context, title: 'Error', message: error.toString());
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -164,6 +171,46 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _loadConversationAccess() async {
+    try {
+      final isUnlocked = await _repository.isConversationUnlocked(
+        widget.conversationId,
+      );
+      var attachmentsSupported = false;
+      try {
+        attachmentsSupported = await _repository.supportsMessageAttachments();
+      } catch (error) {
+        debugPrint('[ChatScreen] attachment support check failed: $error');
+      }
+      if (!mounted) return;
+      setState(() {
+        _isConversationUnlocked = _isConversationUnlocked || isUnlocked;
+        _attachmentsSupported = attachmentsSupported;
+      });
+      debugPrint(
+        '[ChatScreen] access resolved: conversationId=${widget.conversationId}, '
+        'isConversationUnlocked=$_isConversationUnlocked, attachmentsSupported=$_attachmentsSupported',
+      );
+    } catch (error) {
+      debugPrint(
+        '[ChatScreen] access check failed for conversationId=${widget.conversationId}: $error',
+      );
+    }
+  }
+
+  Future<void> _markConversationReadOptimistically() async {
+    final summary = await _repository.fetchConversationSummary(
+      widget.conversationId,
+    );
+    if (summary != null && summary.unreadCount > 0) {
+      await _repository.markConversationReadLocally(
+        widget.conversationId,
+        unreadCountHint: summary.unreadCount,
+      );
+    }
+    await _repository.markConversationRead(widget.conversationId);
+  }
+
   void _scrollToBottom({bool force = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -189,16 +236,17 @@ class _ChatScreenState extends State<ChatScreen> {
           _ChatHeader(title: widget.title, avatarUrl: widget.avatarUrl),
           Expanded(
             child: StreamBuilder<ConversationSummary?>(
-              stream: _repository.watchConversationSummary(widget.conversationId),
+              stream: _repository.watchConversationSummary(
+                widget.conversationId,
+              ),
               builder: (context, snapshot) {
-                final summary = snapshot.data;
-                if (summary?.productChatInfo != null) {
+                final productInfo =
+                    snapshot.data?.productChatInfo ?? widget.productInfo;
+                if (productInfo != null) {
                   return Column(
                     children: [
-                      _ProductInfoHeader(productInfo: summary!.productChatInfo!),
-                      Expanded(
-                        child: _buildMessageList(currentUserId),
-                      ),
+                      _ProductInfoHeader(productInfo: productInfo),
+                      Expanded(child: _buildMessageList(currentUserId)),
                     ],
                   );
                 }
@@ -210,8 +258,10 @@ class _ChatScreenState extends State<ChatScreen> {
             controller: _messageController,
             isSending: _isSending,
             onSend: _send,
-            onAttachmentPressed: _showAttachmentOptions,
-            isLocked: !widget.paymentSuccessful, // Pass paymentSuccessful status
+            onAttachmentPressed: _attachmentsSupported
+                ? _showAttachmentOptions
+                : null,
+            isLocked: !_isConversationUnlocked,
           ),
         ],
       ),
@@ -224,9 +274,7 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !(snapshot.hasData && snapshot.data!.isNotEmpty)) {
-          return const Center(
-            child: CircularProgressIndicator(strokeWidth: 2),
-          );
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         }
         if (snapshot.hasError) {
           return _ChatState(
@@ -236,9 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
           );
         }
 
-        final messages = _oldestMessagesFirst(
-          snapshot.data ?? const [],
-        );
+        final messages = _oldestMessagesFirst(snapshot.data ?? const []);
         _markIncomingMessagesRead(messages, currentUserId);
         if (messages.length != _lastMessageCount) {
           _lastMessageCount = messages.length;
@@ -258,19 +304,18 @@ class _ChatScreenState extends State<ChatScreen> {
             const _ChatBackdrop(),
             ListView.builder(
               controller: _scrollController,
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
               itemCount: messages.length,
               itemBuilder: (context, index) {
                 final message = messages[index];
-                final previous =
-                    index == 0 ? null : messages[index - 1];
+                final previous = index == 0 ? null : messages[index - 1];
                 final next = index == messages.length - 1
                     ? null
                     : messages[index + 1];
                 final isMine = message.senderId == currentUserId;
-                final startsGroup = previous == null ||
+                final startsGroup =
+                    previous == null ||
                     previous.senderId != message.senderId ||
                     message.createdAt
                             .difference(previous.createdAt)
@@ -279,13 +324,13 @@ class _ChatScreenState extends State<ChatScreen> {
                         6;
                 final endsGroup =
                     next == null || next.senderId != message.senderId;
-                final showDate = previous == null ||
+                final showDate =
+                    previous == null ||
                     !_isSameDay(previous.createdAt, message.createdAt);
 
                 return Column(
                   children: [
-                    if (showDate)
-                      _DateDivider(date: message.createdAt),
+                    if (showDate) _DateDivider(date: message.createdAt),
                     _MessageBubble(
                       message: message,
                       isMine: isMine,
@@ -315,7 +360,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!hasUnreadIncoming) return;
 
     _isMarkingRead = true;
-    _repository.markConversationRead(widget.conversationId).whenComplete(() {
+    _markConversationReadOptimistically().whenComplete(() {
       _isMarkingRead = false;
     });
   }
@@ -423,29 +468,34 @@ class _HeaderAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final normalizedAvatarUrl = avatarUrl?.trim();
+    final hasAvatarUrl =
+        normalizedAvatarUrl != null && normalizedAvatarUrl.isNotEmpty;
+
     return Container(
       height: 42,
       width: 42,
       padding: const EdgeInsets.all(2),
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [AppColors.primary, AppColors.accent],
-        ),
+        gradient: LinearGradient(colors: [AppColors.primary, AppColors.accent]),
       ),
       child: CircleAvatar(
         backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-        backgroundImage:
-            avatarUrl == null || avatarUrl!.isEmpty ? null : NetworkImage(avatarUrl!),
-        onBackgroundImageError: (_, _) {},
-        child: Text(
-          _initials(title),
-          style: const TextStyle(
-            color: AppColors.secondary,
-            fontSize: 13,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        backgroundImage: hasAvatarUrl
+            ? NetworkImage(normalizedAvatarUrl)
+            : null,
+        onBackgroundImageError: hasAvatarUrl ? (_, _) {} : null,
+        child: hasAvatarUrl
+            ? null
+            : Text(
+                _initials(title),
+                style: const TextStyle(
+                  color: AppColors.secondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
       ),
     );
   }
@@ -459,7 +509,7 @@ class _ProductInfoHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSale = productInfo.offerType?.toLowerCase() == 'sale';
-    
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       padding: const EdgeInsets.all(12),
@@ -492,7 +542,10 @@ class _ProductInfoHeader extends StatelessWidget {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Remix.shopping_bag_line, color: AppColors.primary),
+                  child: Icon(
+                    Remix.shopping_bag_line,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             )
@@ -526,11 +579,14 @@ class _ProductInfoHeader extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: isSale 
-                          ? AppColors.primary.withValues(alpha: 0.1)
-                          : AppColors.accent.withValues(alpha: 0.1),
+                        color: isSale
+                            ? AppColors.primary.withValues(alpha: 0.1)
+                            : AppColors.accent.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -567,11 +623,7 @@ class _ChatBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: CustomPaint(
-        painter: _ChatPatternPainter(),
-      ),
-    );
+    return Positioned.fill(child: CustomPaint(painter: _ChatPatternPainter()));
   }
 }
 
@@ -645,15 +697,18 @@ class _MessageBubble extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: AppColors.secondary.withValues(alpha: isMine ? 0.12 : 0.06),
+              color: AppColors.secondary.withValues(
+                alpha: isMine ? 0.12 : 0.06,
+              ),
               blurRadius: 16,
               offset: const Offset(0, 8),
             ),
           ],
         ),
         child: Column(
-          crossAxisAlignment:
-              isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: isMine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (message.hasAttachment && message.isImageAttachment)
@@ -760,7 +815,7 @@ class _MessageComposer extends StatefulWidget {
   final TextEditingController controller;
   final bool isSending;
   final VoidCallback onSend;
-  final VoidCallback onAttachmentPressed;
+  final VoidCallback? onAttachmentPressed;
   final bool isLocked; // New parameter
 
   @override
@@ -774,10 +829,6 @@ class _MessageComposerState extends State<_MessageComposer> {
   void dispose() {
     _focusNode.dispose();
     super.dispose();
-  }
-
-  void _openEmojiKeyboard() {
-    _focusNode.requestFocus();
   }
 
   @override
@@ -803,7 +854,12 @@ class _MessageComposerState extends State<_MessageComposer> {
               _ComposerIconButton(
                 icon: Remix.add_line,
                 tooltip: 'Attach file or image',
-                onPressed: widget.isSending || widget.isLocked ? null : widget.onAttachmentPressed, // Disable if locked
+                onPressed:
+                    widget.isSending ||
+                        widget.isLocked ||
+                        widget.onAttachmentPressed == null
+                    ? null
+                    : widget.onAttachmentPressed, // Disable if locked
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -823,7 +879,9 @@ class _MessageComposerState extends State<_MessageComposer> {
                     onSubmitted: (_) => widget.onSend(),
                     enabled: !widget.isLocked, // Disable if locked
                     decoration: InputDecoration(
-                      hintText: widget.isLocked ? 'Messages locked until payment succeeds' : 'Message...',
+                      hintText: widget.isLocked
+                          ? 'Messages locked until payment succeeds'
+                          : 'Message...',
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -846,7 +904,9 @@ class _MessageComposerState extends State<_MessageComposer> {
                     backgroundColor: AppColors.primary,
                     shape: const CircleBorder(),
                   ),
-                  onPressed: widget.isSending || widget.isLocked ? null : widget.onSend, // Disable if locked
+                  onPressed: widget.isSending || widget.isLocked
+                      ? null
+                      : widget.onSend, // Disable if locked
                   child: widget.isSending
                       ? const SizedBox(
                           width: 18,
@@ -977,7 +1037,10 @@ class _ChatPatternPainter extends CustomPainter {
 }
 
 String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty);
   final letters = parts.take(2).map((part) => part[0].toUpperCase()).join();
   return letters.isEmpty ? 'U' : letters;
 }

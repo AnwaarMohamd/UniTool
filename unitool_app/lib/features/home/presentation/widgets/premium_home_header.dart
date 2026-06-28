@@ -25,8 +25,8 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
     with SingleTickerProviderStateMixin {
   late AnimationController _gradientAnimationController;
   late Animation<double> _gradientAnimation;
-  final NotificationRepository _notificationRepository = NotificationRepository();
-  int _notificationRefreshKey = 0;
+  final NotificationRepository _notificationRepository =
+      NotificationRepository();
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
@@ -53,19 +53,19 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
   String _getUserName() {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return 'User';
-    
+
     // Try to get full name from user metadata
     final fullName = user.userMetadata?['full_name']?.toString();
     if (fullName != null && fullName.isNotEmpty) {
       return fullName.split(' ').first; // Get first name only
     }
-    
+
     // Fallback to email prefix
     final email = user.email ?? '';
     if (email.isNotEmpty) {
       return email.split('@').first;
     }
-    
+
     return 'User';
   }
 
@@ -93,22 +93,13 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
 
   Future<void> _onNotificationsTap() async {
     // Navigate to notifications screen and wait for result
-    final result = await Navigator.pushNamed(context, '/notifications');
-    // When returning from notifications, force refresh the badge count
-    if (mounted) {
-      setState(() {
-        _notificationRefreshKey++;
-      });
-    }
+    await Navigator.pushNamed(context, '/notifications');
   }
-
-
 
   @override
   Widget build(BuildContext context) {
-    final userName = _getUserName();
     final greeting = _getGreeting();
-    final emoji = _getEmoji();
+    _getEmoji();
 
     return Container(
       padding: const EdgeInsets.only(top: 30, left: 24, right: 24, bottom: 30),
@@ -144,12 +135,11 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
                           ),
                           children: [
                             TextSpan(text: '$greeting, '),
-                            TextSpan(
-                              text: userName,
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.baseline,
+                              baseline: TextBaseline.alphabetic,
+                              child: _HomeUserNameText(
+                                fallbackName: _getUserName(),
                               ),
                             ),
                           ],
@@ -259,7 +249,10 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.primary, width: 1.5),
+                        border: Border.all(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
@@ -319,6 +312,60 @@ class _PremiumHomeHeaderState extends State<PremiumHomeHeader>
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),
         ),
+      ),
+    );
+  }
+}
+
+class _HomeUserNameText extends StatelessWidget {
+  const _HomeUserNameText({required this.fallbackName});
+
+  final String fallbackName;
+
+  String _firstNameFrom(String? fullName) {
+    final trimmed = fullName?.trim();
+    if (trimmed == null || trimmed.isEmpty) return fallbackName;
+    return trimmed.split(RegExp(r'\s+')).first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final supabase = Supabase.instance.client;
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) {
+      return _NameText(name: fallbackName);
+    }
+
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: supabase
+          .from('profiles')
+          .stream(primaryKey: ['id'])
+          .eq('id', userId),
+      builder: (context, snapshot) {
+        final profile = snapshot.data?.isNotEmpty == true
+            ? snapshot.data!.first
+            : null;
+        return _NameText(
+          name: _firstNameFrom(profile?['full_name']?.toString()),
+        );
+      },
+    );
+  }
+}
+
+class _NameText extends StatelessWidget {
+  const _NameText({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      name,
+      style: const TextStyle(
+        color: AppColors.accent,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
       ),
     );
   }

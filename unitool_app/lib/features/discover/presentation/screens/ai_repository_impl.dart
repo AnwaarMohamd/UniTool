@@ -1,6 +1,6 @@
 import 'package:dart_openai/dart_openai.dart';
-import 'package:unitool_app/features/chat/repo/ai_repository.dart';
 import 'package:unitool_app/core/constants/api_keys.dart';
+import 'package:unitool_app/features/chat/repo/ai_repository.dart';
 
 class AiRepositoryImpl implements AiRepository {
   AiRepositoryImpl() {
@@ -14,9 +14,13 @@ class AiRepositoryImpl implements AiRepository {
       content: [
         OpenAIChatCompletionChoiceMessageContentItemModel.text(
           'You are the official UniTool AI Assistant. '
-          'UniTool is a marketplace for university students to rent or buy academic tools. '
-          'Always be professional, concise, and helpful. '
-          'Direct users to the "Discover" tab for browsing and "My Tools" for managing listings.',
+          'Help students with university life, studying, marketplace discovery, ShareHub requests, and app navigation.\n\n'
+          'When app data is provided, use it as your primary source. Do not invent marketplace items, prices, categories, owners, or availability. '
+          'When no app data is provided, answer normally using your knowledge, but do not claim a specific item exists in UniTool. '
+          'For marketplace searches, match exact names/categories first, then partial keywords, then closest alternatives. '
+          'If no matching marketplace data is available, say: "I couldn\'t find matching items in the marketplace right now, but you can try similar keywords."\n\n'
+          'Guide users to Discover/Marketplace for browsing, My Tools for selling/managing listings, Orders/Rentals for transactions, Messages for coordination, and ShareHub for requests and offers. '
+          'Keep answers friendly, smart, clear, and concise.',
         ),
       ],
     ),
@@ -25,10 +29,14 @@ class AiRepositoryImpl implements AiRepository {
   @override
   Future<String> getAiResponse(String message) async {
     try {
-      _chatHistory.add(OpenAIChatCompletionChoiceMessageModel(
-        role: OpenAIChatMessageRole.user,
-        content: [OpenAIChatCompletionChoiceMessageContentItemModel.text(message)],
-      ));
+      _chatHistory.add(
+        OpenAIChatCompletionChoiceMessageModel(
+          role: OpenAIChatMessageRole.user,
+          content: [
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(message),
+          ],
+        ),
+      );
 
       final chatCompletion = await OpenAI.instance.chat.create(
         model: "llama-3.3-70b-versatile",
@@ -37,12 +45,12 @@ class AiRepositoryImpl implements AiRepository {
       );
 
       final assistantMessage = chatCompletion.choices.first.message;
-      final reply = assistantMessage.content?.first.text ?? 
-                   'I encountered an issue processing that request.';
-      
-      // Add AI response to history for context
+      final reply =
+          assistantMessage.content?.first.text ??
+          'I encountered an issue processing that request.';
+
       _chatHistory.add(assistantMessage);
-      
+
       return reply;
     } catch (e) {
       return "Connection error: Please check your API key or internet connection.";
@@ -58,18 +66,20 @@ class AiRepositoryImpl implements AiRepository {
   List<String> getSuggestedPrompts() {
     return [
       "Find tools for my project",
-      "How do I rent a tool?",
-      "Show me available calculators",
+      "Where can I sell my tool?",
+      "Help me write a ShareHub request",
+      "Create a study plan",
+      "How do I use UniTool?",
     ];
   }
 
   @override
   List<String> getQuickActions() {
-    return ["Browse Tools", "My Rentals", "Help"];
+    return ["Find Tools", "Sell an Item", "ShareHub Help", "Study Plan"];
   }
 
   @override
   String getOnboardingMessage() {
-    return "Hi! I'm here to help you find and rent academic tools. What are you looking for?";
+    return "Hi! I'm your UniTool AI assistant. I can help with marketplace tools, ShareHub requests, studying, and app navigation.";
   }
 }

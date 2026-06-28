@@ -9,6 +9,10 @@ class PriceWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final priceColor = tool.available
+        ? AppColors.primary
+        : const Color(0xFF3F6668);
+
     return RichText(
       text: TextSpan(
         style: const TextStyle(fontFamily: 'Default'),
@@ -18,9 +22,8 @@ class PriceWidget extends StatelessWidget {
             style: const TextStyle(
               fontSize: 34,
               fontWeight: FontWeight.w900,
-              color: AppColors.primary,
               letterSpacing: -0.5,
-            ),
+            ).copyWith(color: priceColor),
           ),
           TextSpan(
             text: " EGP",

@@ -1,4 +1,5 @@
 // lib/features/checkout/data/repos/checkout_repository.dart
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../home/data/models/home_tool_model.dart';
@@ -13,9 +14,9 @@ class CheckoutRepository {
     MessagingRepository? messagingRepository,
     NotificationRepository? notificationRepository,
   }) : _supabaseClient = supabaseClient ?? Supabase.instance.client,
-        _messagingRepository = messagingRepository ?? MessagingRepository(),
-        _notificationRepository =
-            notificationRepository ?? NotificationRepository();
+       _messagingRepository = messagingRepository ?? MessagingRepository(),
+       _notificationRepository =
+           notificationRepository ?? NotificationRepository();
 
   final SupabaseClient _supabaseClient;
   final MessagingRepository _messagingRepository;
@@ -31,13 +32,23 @@ class CheckoutRepository {
     required RentalRequestModel rentalRequest,
     required ToolModel tool,
     required String userEmail,
+    String transactionType = 'rent',
   }) async {
     final user = _supabaseClient.auth.currentUser;
+    debugPrint(
+      '[Checkout][Rental] processRentalPayment start: userId=${user?.id}, '
+      'ownerId=${tool.ownerId}, toolId=${tool.id}, transactionType=$transactionType, '
+      'rentalIdCandidate=${rentalRequest.toolId}',
+    );
     if (user == null) {
+      debugPrint('[Checkout][Rental] abort: current user is null');
       throw Exception('You must be signed in to rent this item.');
     }
 
     if (tool.ownerId == null || tool.ownerId == user.id) {
+      debugPrint(
+        '[Checkout][Rental] abort: invalid ownerId=${tool.ownerId} for userId=${user.id}',
+      );
       throw Exception('You cannot rent your own item.');
     }
 
@@ -53,6 +64,7 @@ class CheckoutRepository {
       'price': rentalRequest.totalAmount,
       'total_price': rentalRequest.totalAmount,
       'status': 'active',
+      'transaction_type': transactionType,
     };
 
     final rental = await _supabaseClient
@@ -61,30 +73,56 @@ class CheckoutRepository {
         .select('id')
         .single();
     final rentalId = rental['id'].toString();
+    debugPrint('[Checkout][Rental] rentals insert success: rentalId=$rentalId');
 
     // 2️⃣ Mark item as unavailable (the DB trigger also does this, but being explicit is harmless)
     try {
+      debugPrint(
+        '[Checkout][Rental] updating items.available for itemId=${tool.id}',
+      );
       await _supabaseClient
           .from('items')
           .update({'available': false})
           .eq('id', tool.id);
-    } catch (_) {}
+      debugPrint(
+        '[Checkout][Rental] items.available update success for itemId=${tool.id}',
+      );
+    } on PostgrestException catch (error) {
+      _logSupabaseError('items availability update failed', error);
+      rethrow;
+    } catch (error) {
+      debugPrint('[Checkout] items availability update failed: $error');
+      rethrow;
+    }
 
     // 3️⃣ Create conversation
     String conversationId;
     try {
-      conversationId = await _messagingRepository
-          .getOrCreateConversationWith(
-            otherUserId: tool.ownerId!,
-            rentalId: rentalId,
-            conversationType: 'marketplace',
-          );
-    } catch (_) {
-      conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+      debugPrint(
+        '[Checkout][Rental] calling messaging repository for conversation: '
+        'buyerId=${user.id}, ownerId=${tool.ownerId}, rentalId=$rentalId',
+      );
+      conversationId = await _messagingRepository.getOrCreateConversationWith(
+        otherUserId: tool.ownerId!,
+        rentalId: rentalId,
+        conversationType: 'marketplace',
+      );
+      debugPrint(
+        '[Checkout][Rental] conversation lookup/create success: conversationId=$conversationId',
+      );
+    } on PostgrestException catch (error) {
+      _logSupabaseError('conversation creation failed', error);
+      rethrow;
+    } catch (error) {
+      debugPrint('[Checkout] conversation creation failed: $error');
+      rethrow;
     }
 
     // 4️⃣ Send notification (non-blocking)
     try {
+      debugPrint(
+        '[Checkout][Rental] creating notification for ownerId=${tool.ownerId} with rentalId=$rentalId',
+      );
       await _notificationRepository.createNotification(
         userId: tool.ownerId!,
         type: 'rental_request',
@@ -94,103 +132,20 @@ class CheckoutRepository {
         rentalId: rentalId,
         conversationId: conversationId,
       );
-    } catch (_) {}
+      debugPrint('[Checkout][Rental] notification insert success');
+    } on PostgrestException catch (error) {
+      _logSupabaseError('notification insert failed', error);
+      rethrow;
+    } catch (error) {
+      debugPrint('[Checkout] notification insert failed: $error');
+      rethrow;
+    }
 
+    debugPrint(
+      '[Checkout][Rental] processRentalPayment complete: transactionId=$rentalId, conversationId=$conversationId',
+    );
     return CheckoutTransactionResult(
       transactionId: rentalId,
-      conversationId: conversationId,
-    );
-  }
-
-  /// Records a purchase, updates item availability, creates a conversation,
-  /// and sends a notification.
-  /// Inserts into the `purchases` table (created by migration 20260627_marketplace_fixes.sql).
-  Future<CheckoutTransactionResult> processPurchase({
-    required ToolModel tool,
-    required String userEmail,
-  }) async {
-    final user = _supabaseClient.auth.currentUser;
-    if (user == null) {
-      throw Exception('You must be signed in to buy this item.');
-    }
-    if (tool.ownerId == null || tool.ownerId!.isEmpty) {
-      throw Exception('Seller information is missing for this item.');
-    }
-    if (tool.ownerId == user.id) {
-      throw Exception('You cannot buy your own item.');
-    }
-
-    // 1️⃣ Insert purchase record into `transactions` (confirmed existing table).
-    // Only sends columns that exist: item_id, buyer_id, owner_id.
-    // (The `purchases` table is not present in this Supabase instance.)
-    String purchaseId;
-    try {
-      final txn = await _supabaseClient
-          .from('transactions')
-          .insert({
-            'item_id': tool.id,
-            'buyer_id': user.id,
-            'owner_id': tool.ownerId,
-            // rental_id left null — this is a direct sale, not a rental
-          })
-          .select('id')
-          .single();
-      purchaseId = txn['id'].toString();
-    } on PostgrestException catch (e) {
-      // Surface the real Supabase error so it's visible in the UI
-      throw Exception(
-        'Could not record purchase (Supabase ${e.code}): ${e.message}',
-      );
-    }
-
-    // 2️⃣ Mark item as unavailable
-    try {
-      await _supabaseClient
-          .from('items')
-          .update({'available': false})
-          .eq('id', tool.id);
-    } catch (e) {
-      // Non-fatal — log but continue
-      assert(() {
-        // ignore: avoid_print
-        print('[Checkout] items.available update failed: $e');
-        return true;
-      }());
-    }
-
-    // 3️⃣ Create conversation
-    String conversationId;
-    try {
-      conversationId = await _messagingRepository
-          .getOrCreateConversationWith(
-            otherUserId: tool.ownerId!,
-            rentalId: purchaseId,
-            conversationType: 'marketplace',
-          );
-    } catch (e) {
-      assert(() {
-        // ignore: avoid_print
-        print('[Checkout] Conversation creation failed: $e');
-        return true;
-      }());
-      conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
-    }
-
-    // 4️⃣ Send notification (non-blocking)
-    try {
-      await _notificationRepository.createNotification(
-        userId: tool.ownerId!,
-        type: 'purchase_received',
-        content: 'New purchase received for ${tool.title}.',
-        actorId: user.id,
-        itemId: tool.id,
-        purchaseId: purchaseId,
-        conversationId: conversationId,
-      );
-    } catch (_) {}
-
-    return CheckoutTransactionResult(
-      transactionId: purchaseId,
       conversationId: conversationId,
     );
   }
@@ -225,7 +180,8 @@ class CheckoutRepository {
           .select('description')
           .eq('id', needId)
           .single();
-      needDescription = needResponse['description'] as String? ?? 'Unknown need';
+      needDescription =
+          needResponse['description'] as String? ?? 'Unknown need';
     } catch (e) {
       needDescription = 'Unknown need';
     }
@@ -234,11 +190,12 @@ class CheckoutRepository {
     String productName;
     try {
       final offerResponse = await _supabaseClient
-          .from('campus_need_offers')
+          .from('need_offers')
           .select('product_name')
           .eq('id', offerId)
           .single();
-      productName = offerResponse['product_name'] as String? ?? 'Unknown product';
+      productName =
+          offerResponse['product_name'] as String? ?? 'Unknown product';
     } catch (e) {
       productName = 'Unknown product';
     }
@@ -255,14 +212,25 @@ class CheckoutRepository {
       // ✅ Mark the campus_need_offer as accepted so the app shows the right state
       try {
         await _supabaseClient
-            .from('campus_need_offers')
+            .from('need_offers')
             .update({'status': 'accepted'})
             .eq('id', offerId);
+        await _supabaseClient
+            .from('need_offers')
+            .update({'status': 'rejected'})
+            .eq('need_id', needId)
+            .neq('id', offerId);
+        await _supabaseClient
+            .from('campus_needs')
+            .update({'status': 'completed', 'accepted_offer_id': offerId})
+            .eq('id', needId);
       } on PostgrestException catch (e) {
         // Non-fatal: log the error but don't crash — payment already succeeded
         assert(() {
           // ignore: avoid_print
-          print('[ShareHub Sale] offer status update failed (${e.code}): ${e.message}');
+          print(
+            '[ShareHub Sale] offer status update failed (${e.code}): ${e.message}',
+          );
           return true;
         }());
       }
@@ -277,7 +245,11 @@ class CheckoutRepository {
           'borrower_id': user.id,
           'lender_id': sellerId,
           'start_date': DateTime.now().toIso8601String().split('T').first,
-          'end_date': DateTime.now().add(const Duration(days: 7)).toIso8601String().split('T').first,
+          'end_date': DateTime.now()
+              .add(const Duration(days: 7))
+              .toIso8601String()
+              .split('T')
+              .first,
           'price': amount,
           'total_price': amount,
           'status': 'active',
@@ -293,25 +265,33 @@ class CheckoutRepository {
       } on PostgrestException catch (e) {
         assert(() {
           // ignore: avoid_print
-          print('[ShareHub Rental] rentals insert failed (${e.code}): ${e.message}');
+          print(
+            '[ShareHub Rental] rentals insert failed (${e.code}): ${e.message}',
+          );
           return true;
         }());
         if (e.code != '42P01' && !e.message.contains('does not exist')) {
           rethrow;
         }
       }
+
+      await _completeShareHubNeed(needId: needId, offerId: offerId);
     }
 
     // Create conversation
     String conversationId;
     try {
-      conversationId = await _messagingRepository
-          .getOrCreateConversationWith(
-            otherUserId: sellerId,
-            needId: needId,
-            needTitle: productName,
-            conversationType: 'share_hub',
-          );
+      conversationId = await _messagingRepository.getOrCreateConversationWith(
+        otherUserId: sellerId,
+        needId: needId,
+        needTitle: productName,
+        conversationType: 'share_hub',
+        createPaymentWelcomeMessage: true,
+      );
+      await _supabaseClient
+          .from('need_offers')
+          .update({'conversation_id': conversationId})
+          .eq('id', offerId);
     } catch (e) {
       conversationId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
     }
@@ -320,8 +300,11 @@ class CheckoutRepository {
     try {
       await _notificationRepository.createNotification(
         userId: sellerId,
-        type: offerType == OfferType.sale ? 'purchase_received' : 'rental_request',
-        content: 'New ${offerType.displayName.toLowerCase()} request for $productName.',
+        type: offerType == OfferType.sale
+            ? 'purchase_received'
+            : 'rental_request',
+        content:
+            'New ${offerType.displayName.toLowerCase()} request for $productName.',
         actorId: user.id,
         itemId: needId,
         conversationId: conversationId,
@@ -334,6 +317,32 @@ class CheckoutRepository {
       transactionId: transactionId,
       conversationId: conversationId,
     );
+  }
+
+  void _logSupabaseError(String action, PostgrestException error) {
+    debugPrint(
+      '[Checkout] $action: code=${error.code}, message=${error.message}, '
+      'details=${error.details}, hint=${error.hint}',
+    );
+  }
+
+  Future<void> _completeShareHubNeed({
+    required String needId,
+    required String offerId,
+  }) async {
+    await _supabaseClient
+        .from('need_offers')
+        .update({'status': 'accepted'})
+        .eq('id', offerId);
+    await _supabaseClient
+        .from('need_offers')
+        .update({'status': 'rejected'})
+        .eq('need_id', needId)
+        .neq('id', offerId);
+    await _supabaseClient
+        .from('campus_needs')
+        .update({'status': 'completed', 'accepted_offer_id': offerId})
+        .eq('id', needId);
   }
 }
 

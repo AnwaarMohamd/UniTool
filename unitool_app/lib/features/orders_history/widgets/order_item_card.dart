@@ -12,12 +12,14 @@ class OrderItemCard extends StatelessWidget {
     this.onTap,
     this.onRentAgain,
     this.onReturnItem,
+    this.onRemoveFromHistory,
   });
 
   final OrderItemModel item;
   final VoidCallback? onTap;
   final VoidCallback? onRentAgain;
   final VoidCallback? onReturnItem;
+  final VoidCallback? onRemoveFromHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -44,155 +46,188 @@ class OrderItemCard extends StatelessWidget {
               ],
             ),
             child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ItemImage(imageUrl: item.imageUrl, accent: accent),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              _StatusBadge(
-                                label: isRent
-                                    ? (item.status ?? 'Rental')
-                                    : (item.status ?? 'Bought'),
-                                color: accent,
-                              ),
-                              const Spacer(),
-                              Text(
-                                DateFormat('MMM dd').format(item.date),
-                                style: TextStyle(
-                                  color: Colors.grey.shade500,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.text,
-                              fontSize: 16,
-                              height: 1.18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.category,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'EGP ${item.price.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  color: AppColors.text,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              const Spacer(),
-                              Icon(
-                                Remix.arrow_right_s_line,
-                                color: Colors.grey.shade400,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (isRent &&
-                  item.rentalStartDate != null &&
-                  item.rentalEndDate != null)
-                _RentalTimeline(item: item, accent: accent),
-              if (isRent && (onRentAgain != null || onReturnItem != null))
+              children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: Column(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (item.isActiveRental && onReturnItem != null)
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: onReturnItem,
-                            icon: const Icon(Remix.arrow_go_back_line, size: 17),
-                            label: const Text('Return Item'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.success,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (item.isActiveRental && onReturnItem != null)
-                        const SizedBox(height: 10),
-                      if (onRentAgain != null)
-                        Row(
+                      _ItemImage(imageUrl: item.imageUrl, accent: accent),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: onTap,
-                                icon: const Icon(Remix.eye_line, size: 17),
-                                label: const Text('View item'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.secondary,
-                                  side: BorderSide(
-                                    color: AppColors.secondary
-                                        .withValues(alpha: 0.18),
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                            Row(
+                              children: [
+                                _StatusBadge(
+                                  label: isRent
+                                      ? (item.status ?? 'Rental')
+                                      : (item.status ?? 'Bought'),
+                                  color: accent,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  DateFormat('MMM dd').format(item.date),
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.text,
+                                fontSize: 16,
+                                height: 1.18,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: onRentAgain,
-                                icon: const Icon(Remix.restart_line, size: 17),
-                                label: const Text('Rent again'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                            const SizedBox(height: 6),
+                            Text(
+                              item.category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Text(
+                                  'EGP ${item.price.toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                    color: AppColors.text,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
-                              ),
+                                const Spacer(),
+                                Icon(
+                                  Remix.arrow_right_s_line,
+                                  color: Colors.grey.shade400,
+                                  size: 20,
+                                ),
+                              ],
                             ),
                           ],
                         ),
+                      ),
                     ],
                   ),
                 ),
-            ],
+                if (isRent &&
+                    item.rentalStartDate != null &&
+                    item.rentalEndDate != null)
+                  _RentalTimeline(item: item, accent: accent),
+                if (isRent &&
+                    (onRentAgain != null ||
+                        onReturnItem != null ||
+                        onRemoveFromHistory != null))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      children: [
+                        if (item.isActiveRental && onReturnItem != null)
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: onReturnItem,
+                              icon: const Icon(
+                                Remix.arrow_go_back_line,
+                                size: 17,
+                              ),
+                              label: const Text('Return Item'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (item.isActiveRental && onReturnItem != null)
+                          const SizedBox(height: 10),
+                        if (item.isExpiredRental && onRemoveFromHistory != null)
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: onRemoveFromHistory,
+                              icon: const Icon(
+                                Remix.delete_bin_6_line,
+                                size: 17,
+                              ),
+                              label: const Text('Remove from History'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                                side: BorderSide(
+                                  color: AppColors.error.withValues(
+                                    alpha: 0.22,
+                                  ),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (onRentAgain != null)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: onTap,
+                                  icon: const Icon(Remix.eye_line, size: 17),
+                                  label: const Text('View item'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.secondary,
+                                    side: BorderSide(
+                                      color: AppColors.secondary.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: onRentAgain,
+                                  icon: const Icon(
+                                    Remix.restart_line,
+                                    size: 17,
+                                  ),
+                                  label: const Text('Rent again'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: accent,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

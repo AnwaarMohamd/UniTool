@@ -2,9 +2,15 @@
 import 'package:flutter/material.dart';
 import 'package:remixicon/remixicon.dart';
 
+import '../../../../core/helpers/error_dialog.dart';
 import '../../../../core/helpers/success_dialog.dart';
 import '../../../home/data/models/home_tool_model.dart';
+import '../../../home/presentation/cubit/home_cubit.dart';
+import '../../../messaging/data/conversation_model.dart';
+import '../../../messaging/data/messaging_repository.dart';
 import '../../../messaging/presentation/chat_screen.dart';
+import '../../../orders_history/presentation/cubit/orders_history_cubit.dart';
+import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../data/repos/checkout_repository.dart';
 import '../screens/stripe_checkout_screen.dart';
 
@@ -41,8 +47,11 @@ void showPurchaseConfirmPopup(BuildContext context, ToolModel tool) {
   );
 }
 
-
-Widget _buildHeader(BuildContext context, BuildContext dialogContext, ToolModel tool) {
+Widget _buildHeader(
+  BuildContext context,
+  BuildContext dialogContext,
+  ToolModel tool,
+) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -136,7 +145,11 @@ Widget _buildSummaryBox(double totalPrice) {
           padding: EdgeInsets.symmetric(vertical: 12),
           child: Divider(height: 1),
         ),
-        _buildSummaryRow('Total due', 'EGP ${totalPrice.toStringAsFixed(2)}', isStrong: true),
+        _buildSummaryRow(
+          'Total due',
+          'EGP ${totalPrice.toStringAsFixed(2)}',
+          isStrong: true,
+        ),
       ],
     ),
   );
@@ -167,7 +180,12 @@ Widget _buildSummaryRow(String label, String value, {bool isStrong = false}) {
   );
 }
 
-Widget _buildConfirmButton(BuildContext context, BuildContext dialogContext, ToolModel tool, double totalPrice) {
+Widget _buildConfirmButton(
+  BuildContext context,
+  BuildContext dialogContext,
+  ToolModel tool,
+  double totalPrice,
+) {
   return SizedBox(
     width: double.infinity,
     child: ElevatedButton(
@@ -183,23 +201,83 @@ Widget _buildConfirmButton(BuildContext context, BuildContext dialogContext, Too
           ),
         );
         if (result == null) return;
+        _refreshMarketplaceAfterTransaction();
         if (!dialogContext.mounted) return;
         Navigator.pop(dialogContext);
         showSuccessDialog(
           dialogContext,
           title: 'Payment Successful',
-          message: 'Your payment for "${tool.title}" has been completed successfully.\nYou can now contact the seller from the chat.',
-          buttonText: 'Open Chat',
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ChatScreen(
-                  conversationId: result.conversationId,
-                  title: tool.ownerName,
-                ),
-              ),
+          message:
+              'Your payment for "${tool.title}" has been completed successfully.',
+          buttonText: 'Message Owner',
+          onPressed: () async {
+            debugPrint(
+              '[MessageOwner][purchase] button pressed: toolId=${tool.id}, '
+              'ownerId=${tool.ownerId}, transactionId=${result.transactionId}',
             );
+            try {
+              debugPrint(
+                '[MessageOwner][purchase] calling getOrCreateConversationWith',
+              );
+              final conversationId = await MessagingRepository()
+                  .getOrCreateConversationWith(
+                    otherUserId: tool.ownerId!,
+                    rentalId: result.transactionId,
+                    conversationType: 'marketplace',
+                    createPaymentWelcomeMessage: true,
+                  );
+              debugPrint(
+                '[MessageOwner][purchase] getOrCreateConversationWith returned conversationId=$conversationId',
+              );
+              if (!context.mounted) {
+                debugPrint(
+                  '[MessageOwner][purchase] navigation stopped: context is not mounted after conversationId=$conversationId',
+                );
+                return;
+              }
+              debugPrint(
+                '[MessageOwner][purchase] closing success dialog before Navigator.push',
+              );
+              Navigator.pop(context);
+              debugPrint(
+                '[MessageOwner][purchase] Navigator.push(ChatScreen) starting: conversationId=$conversationId',
+              );
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChatScreen(
+                    conversationId: conversationId,
+                    title: tool.ownerName,
+                    productInfo: ProductChatInfo(
+                      productName: tool.title,
+                      productPrice: tool.price,
+                      productImage: tool.imageUrl,
+                      sellerName: tool.ownerName,
+                      offerType: 'Sale',
+                    ),
+                    paymentSuccessful: true,
+                  ),
+                ),
+              );
+              debugPrint(
+                '[MessageOwner][purchase] Navigator.push(ChatScreen) invoked: conversationId=$conversationId',
+              );
+            } catch (error) {
+              debugPrint(
+                '[MessageOwner][purchase] navigation stopped: error before Navigator.push: $error',
+              );
+              if (!context.mounted) {
+                debugPrint(
+                  '[MessageOwner][purchase] cannot show chat error dialog: context is not mounted',
+                );
+                return;
+              }
+              showErrorDialog(
+                context,
+                title: 'Chat Could Not Open',
+                message: error.toString().replaceFirst('Exception: ', ''),
+              );
+            }
           },
         );
       },
@@ -227,4 +305,10 @@ Widget _buildConfirmButton(BuildContext context, BuildContext dialogContext, Too
       ),
     ),
   );
+}
+
+void _refreshMarketplaceAfterTransaction() {
+  HomeCubit.onMarketplaceChanged?.call();
+  OrdersHistoryCubit.onOrdersChanged?.call();
+  ProfileCubit.onDashboardChanged?.call();
 }

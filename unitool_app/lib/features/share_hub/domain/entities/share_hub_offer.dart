@@ -18,7 +18,7 @@ enum OfferType {
       case OfferType.sale:
         return 'sale';
       case OfferType.rental:
-        return 'rental';
+        return 'rent';
     }
   }
 }
@@ -62,12 +62,11 @@ class ShareHubOffer extends Equatable {
   final String userId;
   final String userName;
   final String userUniversity;
-  final String productName;
-  final String productDescription;
-  final List<String> productImages;
+  final String message;
+  final String? imageUrl;
   final OfferType offerType;
   final double? price;
-  final String? message;
+  final String? rentalPeriod;
   final OfferStatus status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -78,16 +77,23 @@ class ShareHubOffer extends Equatable {
     required this.userId,
     required this.userName,
     required this.userUniversity,
-    required this.productName,
-    required this.productDescription,
-    this.productImages = const [],
+    required this.message,
+    this.imageUrl,
     required this.offerType,
     this.price,
-    this.message,
+    this.rentalPeriod,
     this.status = OfferStatus.pending,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  String get displayTitle {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return 'Offer';
+    final firstLine = trimmed.split(RegExp(r'\r?\n')).first.trim();
+    if (firstLine.length <= 60) return firstLine;
+    return '${firstLine.substring(0, 57)}...';
+  }
 
   ShareHubOffer copyWith({
     String? id,
@@ -95,12 +101,11 @@ class ShareHubOffer extends Equatable {
     String? userId,
     String? userName,
     String? userUniversity,
-    String? productName,
-    String? productDescription,
-    List<String>? productImages,
+    String? message,
+    String? imageUrl,
     OfferType? offerType,
     double? price,
-    String? message,
+    String? rentalPeriod,
     OfferStatus? status,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -111,12 +116,11 @@ class ShareHubOffer extends Equatable {
       userId: userId ?? this.userId,
       userName: userName ?? this.userName,
       userUniversity: userUniversity ?? this.userUniversity,
-      productName: productName ?? this.productName,
-      productDescription: productDescription ?? this.productDescription,
-      productImages: productImages ?? this.productImages,
+      message: message ?? this.message,
+      imageUrl: imageUrl ?? this.imageUrl,
       offerType: offerType ?? this.offerType,
       price: price ?? this.price,
-      message: message ?? this.message,
+      rentalPeriod: rentalPeriod ?? this.rentalPeriod,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -125,19 +129,18 @@ class ShareHubOffer extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        needId,
-        userId,
-        userName,
-        userUniversity,
-        productName,
-        productDescription,
-        productImages,
-        offerType,
-        price,
-        message,
-        status,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    needId,
+    userId,
+    userName,
+    userUniversity,
+    message,
+    imageUrl,
+    offerType,
+    price,
+    rentalPeriod,
+    status,
+    createdAt,
+    updatedAt,
+  ];
 }

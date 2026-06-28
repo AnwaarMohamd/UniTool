@@ -7,7 +7,12 @@ import 'package:remixicon/remixicon.dart';
 import '../../../../core/helpers/error_dialog.dart';
 import '../../../../core/helpers/success_dialog.dart';
 import '../../../home/data/models/home_tool_model.dart';
+import '../../../home/presentation/cubit/home_cubit.dart';
+import '../../../messaging/data/conversation_model.dart';
+import '../../../messaging/data/messaging_repository.dart';
 import '../../../messaging/presentation/chat_screen.dart';
+import '../../../orders_history/presentation/cubit/orders_history_cubit.dart';
+import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../data/models/rental_request_model.dart';
 import '../../data/repos/checkout_repository.dart';
 import '../cubit/checkout_cubit.dart';
@@ -33,7 +38,11 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                 buttonText: 'Great',
               );
             } else if (state is CheckoutPaymentError) {
-              showErrorDialog(context, title: 'Checkout Error', message: state.message);
+              showErrorDialog(
+                context,
+                title: 'Checkout Error',
+                message: state.message,
+              );
             }
           },
           builder: (context, state) {
@@ -48,8 +57,13 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
             final isLoading = state is CheckoutPaymentLoading;
 
             return Dialog(
-              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 24,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: SingleChildScrollView(
@@ -58,7 +72,10 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _PopupHeader(tool: tool, onClose: () => Navigator.pop(dialogContext)),
+                      _PopupHeader(
+                        tool: tool,
+                        onClose: () => Navigator.pop(dialogContext),
+                      ),
                       const SizedBox(height: 18),
                       _PricePill(tool: tool),
                       const SizedBox(height: 18),
@@ -67,10 +84,14 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                         selectedDate: cubit.selectedStartDate,
                         onTap: () async {
                           final now = DateTime.now();
-                          final firstDate = _dateOnly(tool.availabilityDate ?? now);
+                          final firstDate = _dateOnly(
+                            tool.availabilityDate ?? now,
+                          );
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: firstDate.isAfter(now) ? firstDate : now,
+                            initialDate: firstDate.isAfter(now)
+                                ? firstDate
+                                : now,
                             firstDate: firstDate.isAfter(now) ? firstDate : now,
                             lastDate: now.add(const Duration(days: 365)),
                           );
@@ -132,18 +153,21 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                     securityDeposit: tool.deposit,
                                   );
                                   final result =
-                                      await Navigator.push<CheckoutTransactionResult>(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => StripeCheckoutScreen(
-                                        isPurchase: false,
-                                        tool: tool,
-                                        rentalRequest: request,
-                                        totalDue: totalDue,
-                                      ),
-                                    ),
-                                  );
+                                      await Navigator.push<
+                                        CheckoutTransactionResult
+                                      >(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => StripeCheckoutScreen(
+                                            isPurchase: false,
+                                            tool: tool,
+                                            rentalRequest: request,
+                                            totalDue: totalDue,
+                                          ),
+                                        ),
+                                      );
                                   if (result == null) return;
+                                  _refreshMarketplaceAfterTransaction();
                                   if (!dialogContext.mounted) return;
                                   Navigator.pop(dialogContext);
                                   showSuccessDialog(
@@ -152,17 +176,80 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                     message:
                                         'Your payment is complete and ${tool.title} is now reserved.',
                                     buttonText: 'Message Owner',
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ChatScreen(
-                                            conversationId:
-                                                result.conversationId,
-                                            title: tool.ownerName,
-                                          ),
-                                        ),
+                                    onPressed: () async {
+                                      debugPrint(
+                                        '[MessageOwner][rental] button pressed: toolId=${tool.id}, '
+                                        'ownerId=${tool.ownerId}, transactionId=${result.transactionId}',
                                       );
+                                      try {
+                                        debugPrint(
+                                          '[MessageOwner][rental] calling getOrCreateConversationWith',
+                                        );
+                                        final conversationId =
+                                            await MessagingRepository()
+                                                .getOrCreateConversationWith(
+                                                  otherUserId: tool.ownerId!,
+                                                  rentalId:
+                                                      result.transactionId,
+                                                  conversationType:
+                                                      'marketplace',
+                                                  createPaymentWelcomeMessage:
+                                                      true,
+                                                );
+                                        debugPrint(
+                                          '[MessageOwner][rental] getOrCreateConversationWith returned conversationId=$conversationId',
+                                        );
+                                        if (!context.mounted) {
+                                          debugPrint(
+                                            '[MessageOwner][rental] navigation stopped: context is not mounted after conversationId=$conversationId',
+                                          );
+                                          return;
+                                        }
+                                        debugPrint(
+                                          '[MessageOwner][rental] closing success dialog before Navigator.push',
+                                        );
+                                        Navigator.pop(context);
+                                        debugPrint(
+                                          '[MessageOwner][rental] Navigator.push(ChatScreen) starting: conversationId=$conversationId',
+                                        );
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChatScreen(
+                                              conversationId: conversationId,
+                                              title: tool.ownerName,
+                                              productInfo: ProductChatInfo(
+                                                productName: tool.title,
+                                                productPrice: tool.price,
+                                                productImage: tool.imageUrl,
+                                                sellerName: tool.ownerName,
+                                                offerType: 'Rental',
+                                              ),
+                                              paymentSuccessful: true,
+                                            ),
+                                          ),
+                                        );
+                                        debugPrint(
+                                          '[MessageOwner][rental] Navigator.push(ChatScreen) invoked: conversationId=$conversationId',
+                                        );
+                                      } catch (error) {
+                                        debugPrint(
+                                          '[MessageOwner][rental] navigation stopped: error before Navigator.push: $error',
+                                        );
+                                        if (!context.mounted) {
+                                          debugPrint(
+                                            '[MessageOwner][rental] cannot show chat error dialog: context is not mounted',
+                                          );
+                                          return;
+                                        }
+                                        showErrorDialog(
+                                          context,
+                                          title: 'Chat Could Not Open',
+                                          message: error
+                                              .toString()
+                                              .replaceFirst('Exception: ', ''),
+                                        );
+                                      }
                                     },
                                   );
                                 },
@@ -175,7 +262,10 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Remix.checkbox_circle_fill, color: Colors.white),
+                              : const Icon(
+                                  Remix.checkbox_circle_fill,
+                                  color: Colors.white,
+                                ),
                           label: Text(
                             isLoading
                                 ? 'Confirming...'
@@ -197,6 +287,12 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
       );
     },
   );
+}
+
+void _refreshMarketplaceAfterTransaction() {
+  HomeCubit.onMarketplaceChanged?.call();
+  OrdersHistoryCubit.onOrdersChanged?.call();
+  ProfileCubit.onDashboardChanged?.call();
 }
 
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
@@ -244,7 +340,10 @@ class _PopupHeader extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
-              Text(tool.category, style: TextStyle(color: Colors.grey.shade600)),
+              Text(
+                tool.category,
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
             ],
           ),
         ),
@@ -323,7 +422,9 @@ class _DateField extends StatelessWidget {
                       ? 'Select date'
                       : DateFormat('dd MMM yyyy').format(selectedDate!),
                   style: TextStyle(
-                    color: selectedDate == null ? Colors.grey.shade500 : Colors.black87,
+                    color: selectedDate == null
+                        ? Colors.grey.shade500
+                        : Colors.black87,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -370,9 +471,15 @@ class _SummaryBox extends StatelessWidget {
                 : '${calculation!.totalDays} calendar day(s)',
           ),
           const SizedBox(height: 10),
-          _SummaryRow(label: 'Estimated rental', value: 'EGP ${rentalCost.toStringAsFixed(2)}'),
+          _SummaryRow(
+            label: 'Estimated rental',
+            value: 'EGP ${rentalCost.toStringAsFixed(2)}',
+          ),
           const SizedBox(height: 10),
-          _SummaryRow(label: 'Security deposit', value: 'EGP ${deposit.toStringAsFixed(2)}'),
+          _SummaryRow(
+            label: 'Security deposit',
+            value: 'EGP ${deposit.toStringAsFixed(2)}',
+          ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1),

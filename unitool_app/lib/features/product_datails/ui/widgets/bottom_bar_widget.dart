@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_popup.dart';
 import 'package:unitool_app/features/checkout/presentation/widgets/purchase_confirm_popup.dart';
@@ -53,6 +54,10 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
   bool get _isCurrentlyRented =>
       tool.isForRent && (!tool.available || _rentedUntilDate != null);
 
+  bool get _isOwner =>
+      tool.ownerId != null &&
+      tool.ownerId == Supabase.instance.client.auth.currentUser?.id;
+
   String _rentedUntilLabel() {
     if (_rentedUntilDate == null) return 'Rented';
     return 'Rented until ${DateFormat('MMM d, yyyy').format(_rentedUntilDate!)}';
@@ -60,8 +65,29 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: Supabase.instance.client
+          .from('items')
+          .stream(primaryKey: ['id'])
+          .eq('id', tool.id),
+      builder: (context, snapshot) {
+        final row = snapshot.data?.isNotEmpty == true
+            ? snapshot.data!.first
+            : null;
+        final isAvailable = row?['available'] == null
+            ? tool.available
+            : row!['available'] == true;
+        return _buildBar(context, isAvailable);
+      },
+    );
+  }
+
+  Widget _buildBar(BuildContext context, bool isAvailable) {
     final primaryLabel = tool.isForRent ? 'Rent Now' : 'Buy Now';
-    final showRentedStatus = tool.isForRent && _isCurrentlyRented;
+    final showRentedStatus =
+        !_isOwner &&
+        tool.isForRent &&
+        (!isAvailable || _rentedUntilDate != null);
 
     return Positioned(
       bottom: 0,
@@ -74,14 +100,14 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.75),
+              color: Colors.white.withValues(alpha: 0.75),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(28),
               ),
-              border: Border.all(color: Colors.white.withOpacity(0.4)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
+                  color: Colors.black.withValues(alpha: 0.06),
                   blurRadius: 30,
                   offset: const Offset(0, -8),
                 ),
@@ -92,7 +118,28 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
               child: Row(
                 children: [
                   Expanded(
-                    child: showRentedStatus
+                    child: _isOwner
+                        ? ElevatedButton(
+                            onPressed: null,
+                            style: ElevatedButton.styleFrom(
+                              disabledBackgroundColor: AppColors.success
+                                  .withValues(alpha: 0.12),
+                              disabledForegroundColor: AppColors.success,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: const Text(
+                              'Your Item',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          )
+                        : showRentedStatus
                         ? Container(
                             alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(
@@ -117,16 +164,19 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                             ),
                           )
                         : ElevatedButton(
-                            onPressed: tool.available
+                            onPressed: isAvailable
                                 ? tool.isForRent
-                                    ? () {
-                                        HapticFeedback.mediumImpact();
-                                        showRentPeriodPopup(context, tool);
-                                      }
-                                    : () {
-                                        HapticFeedback.mediumImpact();
-                                        showPurchaseConfirmPopup(context, tool);
-                                      }
+                                      ? () {
+                                          HapticFeedback.mediumImpact();
+                                          showRentPeriodPopup(context, tool);
+                                        }
+                                      : () {
+                                          HapticFeedback.mediumImpact();
+                                          showPurchaseConfirmPopup(
+                                            context,
+                                            tool,
+                                          );
+                                        }
                                 : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -138,9 +188,11 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                               ),
                             ),
                             child: Text(
-                              tool.available
+                              isAvailable
                                   ? primaryLabel
-                                  : 'Unavailable',
+                                  : tool.isForRent
+                                  ? 'Rented'
+                                  : 'Sold',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
@@ -156,5 +208,4 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
       ),
     );
   }
-
 }

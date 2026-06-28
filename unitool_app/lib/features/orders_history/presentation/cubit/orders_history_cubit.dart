@@ -9,6 +9,8 @@ class OrdersHistoryCubit extends Cubit<OrdersHistoryState> {
 
   OrdersHistoryCubit(this._repository) : super(OrdersHistoryInitial());
 
+  static Future<void> Function()? onOrdersChanged;
+
   Future<void> loadOrdersHistory() async {
     if (isClosed) return;
     emit(OrdersHistoryLoading());
@@ -43,6 +45,12 @@ class OrdersHistoryCubit extends Cubit<OrdersHistoryState> {
   Future<void> returnRental(String rentalId) async {
     if (isClosed) return;
     await _repository.returnRental(rentalId);
+    await loadOrdersHistory();
+  }
+
+  Future<void> removeRentalFromHistory(String rentalId) async {
+    if (isClosed) return;
+    await _repository.hideRentalFromHistory(rentalId);
     await loadOrdersHistory();
   }
 }

@@ -7,6 +7,7 @@ import 'package:unitool_app/features/chat/presentation/ui/chat_list_screen.dart'
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
 import 'package:unitool_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:unitool_app/features/home/presentation/ui/home_screen.dart';
+import 'package:unitool_app/features/messaging/data/messaging_repository.dart';
 import 'package:unitool_app/features/my_tools/presentation/my_tools_screen.dart';
 import 'package:unitool_app/features/orders_history/presentation/screens/my_orders_and_rentals_screen.dart';
 import 'package:unitool_app/features/profile/presentation/ui/profile_screen.dart';
@@ -39,7 +40,11 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     return MultiBlocProvider(
       providers: [
         BlocProvider<HomeCubit>(
-          create: (context) => HomeCubit(HomeRepository())..loadHomeContent(),
+          create: (context) {
+            final cubit = HomeCubit(HomeRepository())..loadHomeContent();
+            HomeCubit.onMarketplaceChanged = cubit.loadHomeContent;
+            return cubit;
+          },
         ),
       ],
       child: PopScope(
@@ -61,12 +66,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                   );
                 },
               ),
-              const MyOrdersAndRentalsScreen(
-                isEmbedded: true,
-              ),
-              const MyToolsScreen(
-                isEmbedded: true,
-              ),
+              const MyOrdersAndRentalsScreen(isEmbedded: true),
+              const MyToolsScreen(isEmbedded: true),
               const ChatListScreen(),
               const ProfileScreen(),
             ],
@@ -96,9 +97,15 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               ),
             ],
           ),
-          bottomNavigationBar: CustomBottomNavBar(
-            currentIndex: _currentIndex,
-            onTap: _onTabTapped,
+          bottomNavigationBar: ValueListenableBuilder<int>(
+            valueListenable: MessagingRepository.unreadConversationCount,
+            builder: (context, unreadMessages, _) {
+              return CustomBottomNavBar(
+                currentIndex: _currentIndex,
+                onTap: _onTabTapped,
+                unreadMessages: unreadMessages,
+              );
+            },
           ),
         ),
       ),

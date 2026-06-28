@@ -12,6 +12,7 @@ class TitleWidget extends StatelessWidget {
     return Text(
       tool.title,
       style: AppTextStyles.heading1.copyWith(
+        color: tool.available ? null : const Color(0xFF455154),
         fontSize: 28,
         fontWeight: FontWeight.bold,
         letterSpacing: -0.5,

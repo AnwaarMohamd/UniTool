@@ -16,6 +16,7 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   final _repository = MessagingRepository();
   List<ConversationSummary> _cachedConversations = const [];
+  final Set<String> _locallyReadConversationIds = {};
   bool _hasLoadedCachedConversations = false;
   int _refreshKey = 0;
 
@@ -50,10 +51,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
         stream: _repository.watchConversations(),
         initialData: _cachedConversations,
         builder: (context, snapshot) {
-          final isLoading = snapshot.connectionState == ConnectionState.waiting &&
+          final isLoading =
+              snapshot.connectionState == ConnectionState.waiting &&
               !_hasLoadedCachedConversations &&
               _cachedConversations.isEmpty;
-          final conversations = snapshot.data ?? const [];
+          final conversations = _displayedConversations(
+            snapshot.data ?? const [],
+          );
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -73,7 +77,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     child: _InboxState(
                       icon: Remix.wifi_off_line,
                       title: 'Messages are taking a break',
-                      message: 'Could not load messages. Pull down to try again.',
+                      message:
+                          'Could not load messages. Pull down to try again.',
                     ),
                   )
                 else if (conversations.isEmpty)
@@ -97,6 +102,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         return _ConversationTile(
                           conversation: conversation,
                           onTap: () async {
+                            _markConversationReadLocally(conversation);
+                            _repository.markConversationRead(conversation.id);
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -119,6 +126,37 @@ class _ChatListScreenState extends State<ChatListScreen> {
         },
       ),
     );
+  }
+
+  List<ConversationSummary> _displayedConversations(
+    List<ConversationSummary> conversations,
+  ) {
+    if (_locallyReadConversationIds.isEmpty) return conversations;
+    return conversations
+        .map(
+          (conversation) =>
+              _locallyReadConversationIds.contains(conversation.id)
+              ? conversation.copyWith(unreadCount: 0)
+              : conversation,
+        )
+        .toList(growable: false);
+  }
+
+  void _markConversationReadLocally(ConversationSummary conversation) {
+    setState(() {
+      _locallyReadConversationIds.add(conversation.id);
+      _cachedConversations = _displayedConversations(_cachedConversations);
+    });
+    _repository
+        .markConversationReadLocally(
+          conversation.id,
+          unreadCountHint: conversation.unreadCount,
+        )
+        .catchError((error) {
+          debugPrint(
+            '[ChatList] local read cache update failed for ${conversation.id}: $error',
+          );
+        });
   }
 }
 
@@ -157,9 +195,7 @@ class _InboxHeader extends StatelessWidget {
                         children: [
                           Text(
                             'Messages',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
+                            style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
                                   color: AppColors.text,
                                   fontWeight: FontWeight.w800,
@@ -254,7 +290,9 @@ class _InboxHeader extends StatelessWidget {
                     const SizedBox(width: 8),
                     _HeaderPill(
                       icon: Remix.flashlight_line,
-                      label: unreadTotal == 0 ? 'All caught up' : '$unreadTotal new',
+                      label: unreadTotal == 0
+                          ? 'All caught up'
+                          : '$unreadTotal new',
                       selected: unreadTotal > 0,
                     ),
                   ],
@@ -367,8 +405,9 @@ class _ConversationTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.text,
-                              fontWeight:
-                                  hasUnread ? FontWeight.w800 : FontWeight.w700,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w800
+                                  : FontWeight.w700,
                               fontSize: 15,
                             ),
                           ),
@@ -381,8 +420,9 @@ class _ConversationTile extends StatelessWidget {
                                 ? AppColors.primary
                                 : Colors.grey.shade500,
                             fontSize: 11,
-                            fontWeight:
-                                hasUnread ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: hasUnread
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                           ),
                         ),
                       ],
@@ -400,8 +440,9 @@ class _ConversationTile extends StatelessWidget {
                                   ? AppColors.text
                                   : Colors.grey.shade600,
                               fontSize: 13,
-                              fontWeight:
-                                  hasUnread ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                         ),
@@ -561,7 +602,10 @@ class _InboxState extends StatelessWidget {
 }
 
 String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty);
   final letters = parts.take(2).map((part) => part[0].toUpperCase()).join();
   return letters.isEmpty ? 'U' : letters;
 }

@@ -1,5 +1,6 @@
 // lib/features/orders_history/data/repos/orders_history_repository.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../home/data/models/home_tool_model.dart';
 import '../models/order_item_model.dart';
@@ -9,6 +10,7 @@ class OrdersHistoryRepository {
     : _supabaseClient = supabaseClient ?? Supabase.instance.client;
 
   final SupabaseClient _supabaseClient;
+  static const String _hiddenRentalsPrefix = 'hidden_rental_history_';
 
   Future<List<OrderItemModel>> fetchUserOrdersHistory() async {
     final user = _supabaseClient.auth.currentUser;
@@ -17,6 +19,7 @@ class OrdersHistoryRepository {
     }
 
     final rentals = await _fetchRentals(user.id);
+    final hiddenRentalIds = await _hiddenRentalIdsFor(user.id);
     final purchases = await _fetchPurchases(user.id);
     final itemIds = <String>{
       ...rentals.map(_itemIdFromRow).whereType<String>(),
@@ -25,12 +28,17 @@ class OrdersHistoryRepository {
     final itemsById = await _fetchItemsById(itemIds);
 
     return [
-      ...rentals.map((rental) {
-        return OrderItemModel.fromRental(
-          rental,
-          itemsById[_itemIdFromRow(rental)],
-        );
-      }),
+      ...rentals
+          .where((rental) {
+            final rentalId = rental['id']?.toString();
+            return rentalId == null || !hiddenRentalIds.contains(rentalId);
+          })
+          .map((rental) {
+            return OrderItemModel.fromRental(
+              rental,
+              itemsById[_itemIdFromRow(rental)],
+            );
+          }),
       ...purchases.map((purchase) {
         return OrderItemModel.fromPurchase(
           purchase,
@@ -93,6 +101,22 @@ class OrdersHistoryRepository {
         .or('borrower_id.eq.${user.id},renter_id.eq.${user.id}');
   }
 
+  Future<void> hideRentalFromHistory(String rentalId) async {
+    final user = _supabaseClient.auth.currentUser;
+    if (user == null) {
+      throw Exception('You must be signed in to update rental history.');
+    }
+    if (rentalId.isEmpty) {
+      throw Exception('This rental is missing its reference.');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final key = '$_hiddenRentalsPrefix${user.id}';
+    final hiddenIds = prefs.getStringList(key) ?? const <String>[];
+    if (hiddenIds.contains(rentalId)) return;
+    await prefs.setStringList(key, [...hiddenIds, rentalId]);
+  }
+
   /// Returns the rental and makes the item available again.
   /// Tries the RPC first; falls back to direct DB updates if the RPC
   /// is not yet deployed.
@@ -108,10 +132,10 @@ class OrdersHistoryRepository {
     bool rpcSucceeded = false;
 
     try {
-      final result = await _supabaseClient.rpc('return_rental', params: {
-        'p_rental_id': rentalId,
-        'p_user_id': user.id,
-      });
+      final result = await _supabaseClient.rpc(
+        'return_rental',
+        params: {'p_rental_id': rentalId, 'p_user_id': user.id},
+      );
 
       // The RPC returns a JSON object with a 'success' field.
       if (result is Map) {
@@ -161,7 +185,9 @@ class OrdersHistoryRepository {
     }
 
     if (rows.isEmpty) {
-      throw Exception('Rental not found or you are not authorised to return it.');
+      throw Exception(
+        'Rental not found or you are not authorised to return it.',
+      );
     }
 
     final rental = rows.first;
@@ -195,6 +221,7 @@ class OrdersHistoryRepository {
           .from('rentals')
           .select()
           .eq('borrower_id', userId)
+          .eq('transaction_type', 'rent')
           .order('created_at', ascending: false);
       return _asRows(response).where(_isPaidRental).toList(growable: false);
     } on PostgrestException catch (e) {
@@ -204,6 +231,7 @@ class OrdersHistoryRepository {
             .from('rentals')
             .select()
             .eq('renter_id', userId)
+            .eq('transaction_type', 'rent')
             .order('created_at', ascending: false);
         return _asRows(response).where(_isPaidRental).toList(growable: false);
       }
@@ -212,19 +240,26 @@ class OrdersHistoryRepository {
   }
 
   Future<List<Map<String, dynamic>>> _fetchPurchases(String userId) async {
-    for (final table in const ['purchases', 'transactions', 'orders']) {
-      try {
+    try {
+      final response = await _supabaseClient
+          .from('rentals')
+          .select()
+          .eq('borrower_id', userId)
+          .eq('transaction_type', 'sale')
+          .order('created_at', ascending: false);
+      return _asRows(response).where(_isPaidRental).toList(growable: false);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST204' || e.message.contains('borrower_id')) {
         final response = await _supabaseClient
-            .from(table)
+            .from('rentals')
             .select()
-            .eq('buyer_id', userId)
+            .eq('renter_id', userId)
+            .eq('transaction_type', 'sale')
             .order('created_at', ascending: false);
-        return _asRows(response);
-      } catch (_) {
-        // Table doesn't exist – try next.
+        return _asRows(response).where(_isPaidRental).toList(growable: false);
       }
+      rethrow;
     }
-    return const [];
   }
 
   Future<Map<String, Map<String, dynamic>>> _fetchItemsById(
@@ -246,7 +281,10 @@ class OrdersHistoryRepository {
 
   bool _isPaidRental(Map<String, dynamic> row) {
     final status = row['status']?.toString().trim().toLowerCase();
-    final paymentStatus = row['payment_status']?.toString().trim().toLowerCase();
+    final paymentStatus = row['payment_status']
+        ?.toString()
+        .trim()
+        .toLowerCase();
     const paidStatuses = {
       'active',
       'completed',
@@ -260,6 +298,13 @@ class OrdersHistoryRepository {
       return paidStatuses.contains(paymentStatus);
     }
     return paidStatuses.contains(status);
+  }
+
+  Future<Set<String>> _hiddenRentalIdsFor(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList('$_hiddenRentalsPrefix$userId') ??
+            const <String>[])
+        .toSet();
   }
 
   Future<List<String>> _conversationIdsForRental(String rentalId) async {

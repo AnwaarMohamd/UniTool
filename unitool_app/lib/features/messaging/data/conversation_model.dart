@@ -35,7 +35,9 @@ class ConversationSummary {
           ? (json['unreadCount'] as num).toInt()
           : 0,
       productChatInfo: json['productChatInfo'] != null
-          ? ProductChatInfo.fromJson(Map<String, dynamic>.from(json['productChatInfo']))
+          ? ProductChatInfo.fromJson(
+              Map<String, dynamic>.from(json['productChatInfo']),
+            )
           : null,
     );
   }
@@ -51,6 +53,24 @@ class ConversationSummary {
       'unreadCount': unreadCount,
       'productChatInfo': productChatInfo?.toJson(),
     };
+  }
+
+  ConversationSummary copyWith({
+    String? lastMessage,
+    DateTime? lastMessageAt,
+    int? unreadCount,
+    ProductChatInfo? productChatInfo,
+  }) {
+    return ConversationSummary(
+      id: id,
+      participantId: participantId,
+      participantName: participantName,
+      participantAvatar: participantAvatar,
+      lastMessage: lastMessage ?? this.lastMessage,
+      lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+      unreadCount: unreadCount ?? this.unreadCount,
+      productChatInfo: productChatInfo ?? this.productChatInfo,
+    );
   }
 }
 
@@ -119,10 +139,14 @@ class ChatMessage {
   bool get isImageAttachment {
     final type = attachmentType?.toLowerCase() ?? '';
     return type.startsWith('image') ||
-        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.png')) ||
-        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.jpg')) ||
-        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.jpeg')) ||
-        (attachmentUrl != null && attachmentUrl!.toLowerCase().contains('.webp'));
+        (attachmentUrl != null &&
+            attachmentUrl!.toLowerCase().contains('.png')) ||
+        (attachmentUrl != null &&
+            attachmentUrl!.toLowerCase().contains('.jpg')) ||
+        (attachmentUrl != null &&
+            attachmentUrl!.toLowerCase().contains('.jpeg')) ||
+        (attachmentUrl != null &&
+            attachmentUrl!.toLowerCase().contains('.webp'));
   }
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {

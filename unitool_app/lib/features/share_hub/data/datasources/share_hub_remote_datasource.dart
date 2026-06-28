@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/share_hub_request.dart';
@@ -5,6 +7,15 @@ import '../../domain/entities/share_hub_offer.dart';
 
 class ShareHubRemoteDataSource {
   final SupabaseClient supabase = Supabase.instance.client;
+
+  static const String _needOfferSelect = '''
+            *,
+            profiles!need_offers_user_id_fkey (
+              id,
+              full_name,
+              avatar_url
+            )
+          ''';
 
   // Get current user ID
   String? get _currentUserId => supabase.auth.currentUser?.id;
@@ -22,9 +33,7 @@ class ShareHubRemoteDataSource {
   }) async {
     try {
       // Build base query
-      var query = supabase
-          .from('campus_needs')
-          .select('''
+      var query = supabase.from('campus_needs').select('''
             *,
             profiles!inner (
               id,
@@ -54,10 +63,10 @@ class ShareHubRemoteDataSource {
       return response.map((json) {
         debugPrint('REQUEST JSON => $json');
         final profile = json['profiles'];
-        
+
         final requestStatus = _safeParseRequestStatus(json['status']);
         final needPriority = _safeParseNeedPriority(json['priority']);
-        
+
         return ShareHubRequest(
           id: json['id']?.toString() ?? '',
           userId: json['user_id']?.toString() ?? '',
@@ -70,8 +79,12 @@ class ShareHubRemoteDataSource {
           offersCount: json['offers_count'] ?? 0,
           status: requestStatus,
           acceptedOfferId: json['accepted_offer_id']?.toString(),
-          createdAt: DateTime.parse(json['created_at']?.toString() ?? DateTime.now().toIso8601String()),
-          updatedAt: DateTime.parse(json['updated_at']?.toString() ?? DateTime.now().toIso8601String()),
+          createdAt: DateTime.parse(
+            json['created_at']?.toString() ?? DateTime.now().toIso8601String(),
+          ),
+          updatedAt: DateTime.parse(
+            json['updated_at']?.toString() ?? DateTime.now().toIso8601String(),
+          ),
         );
       }).toList();
     } catch (e) {
@@ -101,7 +114,9 @@ class ShareHubRemoteDataSource {
         userName: profile?['full_name'] ?? 'Unknown User',
         userUniversity: profile?['university'] ?? 'Unknown',
         description: response['description'] as String,
-        priority: _parseNeedPriority(response['priority'] as String? ?? 'normal'),
+        priority: _parseNeedPriority(
+          response['priority'] as String? ?? 'normal',
+        ),
         category: response['category'] as String? ?? 'Other',
         likesCount: response['likes_count'] ?? 0,
         offersCount: response['offers_count'] ?? 0,
@@ -134,7 +149,7 @@ class ShareHubRemoteDataSource {
         'likes_count': 0,
         'offers_count': 0,
       };
-      
+
       debugPrint('=== DATASOURCE: createRequest() ===');
       debugPrint('Priority enum: $priority');
       debugPrint('Priority JSON: ${priority.toJson}');
@@ -155,7 +170,7 @@ class ShareHubRemoteDataSource {
             )
           ''')
           .single();
-          
+
       debugPrint('Supabase insert response: $response');
 
       final profile = response['profiles'];
@@ -166,7 +181,9 @@ class ShareHubRemoteDataSource {
         userName: profile?['full_name'] ?? 'Unknown User',
         userUniversity: profile?['university'] ?? 'Unknown',
         description: response['description'] as String,
-        priority: _parseNeedPriority(response['priority'] as String? ?? 'normal'),
+        priority: _parseNeedPriority(
+          response['priority'] as String? ?? 'normal',
+        ),
         category: response['category'] as String? ?? 'Other',
         likesCount: response['likes_count'] ?? 0,
         offersCount: response['offers_count'] ?? 0,
@@ -190,12 +207,12 @@ class ShareHubRemoteDataSource {
     }
   }
 
-  Future<void> updateRequest(String requestId, Map<String, dynamic> updates) async {
+  Future<void> updateRequest(
+    String requestId,
+    Map<String, dynamic> updates,
+  ) async {
     try {
-      await supabase
-          .from('campus_needs')
-          .update(updates)
-          .eq('id', requestId);
+      await supabase.from('campus_needs').update(updates).eq('id', requestId);
     } catch (e) {
       throw Exception('Failed to update request: $e');
     }
@@ -203,10 +220,7 @@ class ShareHubRemoteDataSource {
 
   Future<void> deleteRequest(String requestId) async {
     try {
-      await supabase
-          .from('campus_needs')
-          .delete()
-          .eq('id', requestId);
+      await supabase.from('campus_needs').delete().eq('id', requestId);
     } catch (e) {
       throw Exception('Failed to delete request: $e');
     }
@@ -223,7 +237,7 @@ class ShareHubRemoteDataSource {
       }
 
       debugPrint('DATASOURCE: Liking request $requestId');
-      
+
       try {
         await supabase.from('campus_need_likes').insert({
           'need_id': requestId,
@@ -233,16 +247,19 @@ class ShareHubRemoteDataSource {
       } on PostgrestException catch (e) {
         // Handle duplicate key error (already liked)
         if (e.code == '23505' || e.message.contains('duplicate key')) {
-          debugPrint('DATASOURCE: Already liked (duplicate key), treating as success');
+          debugPrint(
+            'DATASOURCE: Already liked (duplicate key), treating as success',
+          );
           return;
         }
         rethrow;
       }
 
       // Increment likes count
-      await supabase.rpc('increment_need_likes', params: {
-        'need_id': requestId,
-      });
+      await supabase.rpc(
+        'increment_need_likes',
+        params: {'need_id': requestId},
+      );
       debugPrint('DATASOURCE: Likes count incremented');
     } catch (e) {
       debugPrint('DATASOURCE: Failed to like request: $e');
@@ -256,6 +273,9 @@ class ShareHubRemoteDataSource {
         throw Exception('User not authenticated');
       }
 
+      final wasLiked = await hasLikedRequest(requestId);
+      if (!wasLiked) return;
+
       await supabase
           .from('campus_need_likes')
           .delete()
@@ -263,9 +283,10 @@ class ShareHubRemoteDataSource {
           .eq('user_id', _currentUserId!);
 
       // Decrement likes count
-      await supabase.rpc('decrement_need_likes', params: {
-        'need_id': requestId,
-      });
+      await supabase.rpc(
+        'decrement_need_likes',
+        params: {'need_id': requestId},
+      );
     } catch (e) {
       throw Exception('Failed to unlike request: $e');
     }
@@ -314,37 +335,12 @@ class ShareHubRemoteDataSource {
   Future<List<ShareHubOffer>> getOffers(String requestId) async {
     try {
       final response = await supabase
-          .from('campus_need_offers')
-          .select('''
-            *,
-            profiles!inner (
-              id,
-              full_name,
-              university
-            )
-          ''')
+          .from('need_offers')
+          .select(_needOfferSelect)
           .eq('need_id', requestId)
           .order('created_at', ascending: false);
 
-      return response.map((json) {
-        final profile = json['profiles'];
-        return ShareHubOffer(
-          id: json['id'] as String,
-          needId: json['need_id'] as String,
-          userId: json['user_id'] as String,
-          userName: profile?['full_name'] ?? 'Unknown User',
-          userUniversity: profile?['university'] ?? 'Unknown',
-          productName: json['product_name'] as String? ?? '',
-          productDescription: json['product_description'] as String? ?? '',
-          productImages: List<String>.from(json['product_images'] ?? []),
-          offerType: _parseOfferType(json['offer_type'] as String? ?? 'Sale'),
-          price: json['price']?.toDouble(),
-          message: json['message'] as String?,
-          status: _parseOfferStatus(json['status'] as String? ?? 'pending'),
-          createdAt: DateTime.parse(json['created_at'] as String),
-          updatedAt: DateTime.parse(json['updated_at'] as String),
-        );
-      }).toList();
+      return response.map(_mapNeedOffer).toList();
     } catch (e) {
       throw Exception('Failed to get offers: $e');
     }
@@ -352,58 +348,47 @@ class ShareHubRemoteDataSource {
 
   Future<ShareHubOffer> createOffer({
     required String needId,
-    required String productName,
-    required String productDescription,
+    required String message,
     required OfferType offerType,
     double? price,
-    String? message,
-    List<String> productImages = const [],
+    String? rentalPeriod,
+    String? imagePath,
   }) async {
     try {
       if (_currentUserId == null) {
         throw Exception('User not authenticated');
       }
 
+      final existingOffer = await supabase
+          .from('need_offers')
+          .select('id')
+          .eq('need_id', needId)
+          .eq('user_id', _currentUserId!)
+          .maybeSingle();
+
+      if (existingOffer != null) {
+        throw Exception('You already submitted an offer for this need.');
+      }
+
+      final imageUrl = await _uploadOfferImage(imagePath);
+
       final response = await supabase
-          .from('campus_need_offers')
+          .from('need_offers')
           .insert({
             'need_id': needId,
             'user_id': _currentUserId,
-            'product_name': productName,
-            'product_description': productDescription,
-            'product_images': productImages,
+            'message': message,
+            'image_url': imageUrl,
             'offer_type': offerType.toJson,
             'price': price,
-            'message': message,
+            'rental_period': rentalPeriod,
+            'payment_status': 'pending',
             'status': OfferStatus.pending.toJson,
           })
-          .select('''
-            *,
-            profiles!inner (
-              id,
-              full_name,
-              university
-            )
-          ''')
+          .select(_needOfferSelect)
           .single();
 
-      final profile = response['profiles'];
-      return ShareHubOffer(
-        id: response['id'] as String,
-        needId: response['need_id'] as String,
-        userId: response['user_id'] as String,
-        userName: profile?['full_name'] ?? 'Unknown User',
-        userUniversity: profile?['university'] ?? 'Unknown',
-        productName: response['product_name'] as String? ?? '',
-        productDescription: response['product_description'] as String? ?? '',
-        productImages: List<String>.from(response['product_images'] ?? []),
-        offerType: _parseOfferType(response['offer_type'] as String? ?? 'Sale'),
-        price: response['price']?.toDouble(),
-        message: response['message'] as String?,
-        status: _parseOfferStatus(response['status'] as String),
-        createdAt: DateTime.parse(response['created_at'] as String),
-        updatedAt: DateTime.parse(response['updated_at'] as String),
-      );
+      return _mapNeedOffer(response);
     } catch (e) {
       throw Exception('Failed to create offer: $e');
     }
@@ -411,26 +396,22 @@ class ShareHubRemoteDataSource {
 
   Future<void> updateOffer({
     required String offerId,
-    String? productName,
-    String? productDescription,
-    List<String>? productImages,
+    String? message,
+    String? imagePath,
     OfferType? offerType,
     double? price,
-    String? message,
+    String? rentalPeriod,
   }) async {
     try {
       final updates = <String, dynamic>{};
-      if (productName != null) updates['product_name'] = productName;
-      if (productDescription != null) updates['product_description'] = productDescription;
-      if (productImages != null) updates['product_images'] = productImages;
+      if (message != null) updates['message'] = message;
+      if (imagePath != null)
+        updates['image_url'] = await _uploadOfferImage(imagePath);
       if (offerType != null) updates['offer_type'] = offerType.toJson;
       if (price != null) updates['price'] = price;
-      if (message != null) updates['message'] = message;
+      if (rentalPeriod != null) updates['rental_period'] = rentalPeriod;
 
-      await supabase
-          .from('campus_need_offers')
-          .update(updates)
-          .eq('id', offerId);
+      await supabase.from('need_offers').update(updates).eq('id', offerId);
     } catch (e) {
       throw Exception('Failed to update offer: $e');
     }
@@ -439,7 +420,7 @@ class ShareHubRemoteDataSource {
   Future<void> updateOfferStatus(String offerId, OfferStatus status) async {
     try {
       await supabase
-          .from('campus_need_offers')
+          .from('need_offers')
           .update({'status': status.toJson})
           .eq('id', offerId);
     } catch (e) {
@@ -457,10 +438,13 @@ class ShareHubRemoteDataSource {
 
   Future<void> acceptOffer(String needId, String offerId) async {
     try {
-      // Update need status to accepted
+      // Complete the need as soon as an offer is accepted.
       await supabase
           .from('campus_needs')
-          .update({'status': RequestStatus.accepted.toJson, 'accepted_offer_id': offerId})
+          .update({
+            'status': RequestStatus.completed.toJson,
+            'accepted_offer_id': offerId,
+          })
           .eq('id', needId);
 
       // Update accepted offer status
@@ -468,7 +452,7 @@ class ShareHubRemoteDataSource {
 
       // Reject all other offers for this need
       await supabase
-          .from('campus_need_offers')
+          .from('need_offers')
           .update({'status': OfferStatus.rejected.toJson})
           .eq('need_id', needId)
           .neq('id', offerId);
@@ -537,7 +521,7 @@ class ShareHubRemoteDataSource {
       return response.map((json) {
         final need = json['campus_needs'];
         final profile = need['profiles'];
-        
+
         return ShareHubRequest(
           id: need['id'] as String,
           userId: need['user_id'] as String,
@@ -669,37 +653,12 @@ class ShareHubRemoteDataSource {
       }
 
       final response = await supabase
-          .from('campus_need_offers')
-          .select('''
-            *,
-            profiles!inner (
-              id,
-              full_name,
-              university
-            )
-          ''')
+          .from('need_offers')
+          .select(_needOfferSelect)
           .eq('user_id', _currentUserId!)
           .order('created_at', ascending: false);
 
-      return response.map((json) {
-        final profile = json['profiles'];
-        return ShareHubOffer(
-          id: json['id'] as String,
-          needId: json['need_id'] as String,
-          userId: json['user_id'] as String,
-          userName: profile?['full_name'] ?? 'Unknown User',
-          userUniversity: profile?['university'] ?? 'Unknown',
-          productName: json['product_name'] as String? ?? '',
-          productDescription: json['product_description'] as String? ?? '',
-          productImages: List<String>.from(json['product_images'] ?? []),
-          offerType: _parseOfferType(json['offer_type'] as String? ?? 'Sale'),
-          price: json['price']?.toDouble(),
-          message: json['message'] as String?,
-          status: _parseOfferStatus(json['status'] as String? ?? 'pending'),
-          createdAt: DateTime.parse(json['created_at'] as String),
-          updatedAt: DateTime.parse(json['updated_at'] as String),
-        );
-      }).toList();
+      return response.map(_mapNeedOffer).toList();
     } catch (e) {
       throw Exception('Failed to get my offers: $e');
     }
@@ -708,6 +667,77 @@ class ShareHubRemoteDataSource {
   // ============================================
   // HELPER METHODS
   // ============================================
+
+  Future<String?> _uploadOfferImage(String? imagePath) async {
+    final userId = _currentUserId;
+    if (imagePath == null || imagePath.isEmpty) return null;
+    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+      return imagePath;
+    }
+    if (userId == null) return imagePath;
+
+    final storage = supabase.storage.from('item-images');
+    final file = File(imagePath);
+    if (!file.existsSync()) {
+      throw Exception('Selected offer image could not be found.');
+    }
+
+    final fileName = _sanitizeFileName(imagePath.split(RegExp(r'[\\/]')).last);
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final path = 'share-hub-offers/$userId/${timestamp}_$fileName';
+
+    await storage.upload(
+      path,
+      file,
+      fileOptions: FileOptions(
+        upsert: false,
+        contentType: _contentTypeFor(fileName),
+      ),
+    );
+    return storage.getPublicUrl(path);
+  }
+
+  String _sanitizeFileName(String fileName) {
+    final sanitized = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    return sanitized.isEmpty ? 'offer_image.jpg' : sanitized;
+  }
+
+  String _contentTypeFor(String fileName) {
+    final lowerName = fileName.toLowerCase();
+    if (lowerName.endsWith('.png')) return 'image/png';
+    if (lowerName.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  ShareHubOffer _mapNeedOffer(Map<String, dynamic> json) {
+    final profile = json['profiles'];
+
+    return ShareHubOffer(
+      id: json['id']?.toString() ?? '',
+      needId: json['need_id']?.toString() ?? '',
+      userId: json['user_id']?.toString() ?? '',
+      userName: profile?['full_name']?.toString() ?? 'Unknown User',
+      userUniversity: '',
+      message: json['message']?.toString() ?? '',
+      imageUrl: json['image_url']?.toString(),
+      offerType: _parseOfferType(json['offer_type']?.toString() ?? 'sale'),
+      price: _parsePrice(json['price']),
+      rentalPeriod: json['rental_period']?.toString(),
+      status: _parseOfferStatus(json['status']?.toString() ?? 'pending'),
+      createdAt: DateTime.parse(
+        json['created_at']?.toString() ?? DateTime.now().toIso8601String(),
+      ),
+      updatedAt: DateTime.parse(
+        json['updated_at']?.toString() ?? DateTime.now().toIso8601String(),
+      ),
+    );
+  }
+
+  double? _parsePrice(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
+  }
 
   NeedPriority _safeParseNeedPriority(dynamic value) {
     try {
@@ -781,6 +811,7 @@ class ShareHubRemoteDataSource {
     switch (value.toLowerCase()) {
       case 'sale':
         return OfferType.sale;
+      case 'rent':
       case 'rental':
         return OfferType.rental;
       default:

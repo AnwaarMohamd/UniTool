@@ -60,7 +60,10 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
   }
 
   @override
-  Future<void> updateRequest(String requestId, Map<String, dynamic> updates) async {
+  Future<void> updateRequest(
+    String requestId,
+    Map<String, dynamic> updates,
+  ) async {
     try {
       await remoteDataSource.updateRequest(requestId, updates);
     } catch (e) {
@@ -133,22 +136,20 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
   @override
   Future<ShareHubOffer> createOffer({
     required String needId,
-    required String productName,
-    required String productDescription,
+    required String message,
     required OfferType offerType,
     double? price,
-    String? message,
-    List<String> productImages = const [],
+    String? rentalPeriod,
+    String? imagePath,
   }) async {
     try {
       return await remoteDataSource.createOffer(
         needId: needId,
-        productName: productName,
-        productDescription: productDescription,
+        message: message,
         offerType: offerType,
         price: price,
-        message: message,
-        productImages: productImages,
+        rentalPeriod: rentalPeriod,
+        imagePath: imagePath,
       );
     } catch (e) {
       throw Exception('Repository: Failed to create offer - $e');
@@ -158,22 +159,20 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
   @override
   Future<void> updateOffer({
     required String offerId,
-    String? productName,
-    String? productDescription,
-    List<String>? productImages,
+    String? message,
+    String? imagePath,
     OfferType? offerType,
     double? price,
-    String? message,
+    String? rentalPeriod,
   }) async {
     try {
       await remoteDataSource.updateOffer(
         offerId: offerId,
-        productName: productName,
-        productDescription: productDescription,
-        productImages: productImages,
+        message: message,
+        imagePath: imagePath,
         offerType: offerType,
         price: price,
-        message: message,
+        rentalPeriod: rentalPeriod,
       );
     } catch (e) {
       throw Exception('Repository: Failed to update offer - $e');

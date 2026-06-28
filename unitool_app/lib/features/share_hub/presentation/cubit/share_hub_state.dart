@@ -1,5 +1,7 @@
 part of 'share_hub_cubit.dart';
 
+const Object _unset = Object();
+
 class ShareHubState extends Equatable {
   final List<ShareHubRequest> requests;
   final List<ShareHubOffer> offers;
@@ -15,6 +17,7 @@ class ShareHubState extends Equatable {
   final NeedPriority? selectedPriorityFilter;
   final RequestStatus? selectedStatusFilter;
   final String? selectedCategoryFilter;
+  final List<String> availableCategories;
   final List<ShareHubRequest> savedNeeds;
   final bool isLoadingSavedNeeds;
   final bool isProcessingPayment;
@@ -34,6 +37,7 @@ class ShareHubState extends Equatable {
     this.selectedPriorityFilter,
     this.selectedStatusFilter,
     this.selectedCategoryFilter,
+    this.availableCategories = const [],
     this.savedNeeds = const [],
     this.isLoadingSavedNeeds = false,
     this.isProcessingPayment = false,
@@ -43,17 +47,18 @@ class ShareHubState extends Equatable {
     List<ShareHubRequest>? requests,
     List<ShareHubOffer>? offers,
     List<String>? likedRequests,
-    ShareHubRequest? selectedRequest,
+    Object? selectedRequest = _unset,
     bool? isLoading,
     bool? isLoadingMore,
     bool? isLoadingOffers,
     bool? isCreating,
     bool? isCreatingOffer,
     bool? hasReachedMax,
-    String? error,
-    NeedPriority? selectedPriorityFilter,
-    RequestStatus? selectedStatusFilter,
-    String? selectedCategoryFilter,
+    Object? error = _unset,
+    Object? selectedPriorityFilter = _unset,
+    Object? selectedStatusFilter = _unset,
+    Object? selectedCategoryFilter = _unset,
+    List<String>? availableCategories,
     List<ShareHubRequest>? savedNeeds,
     bool? isLoadingSavedNeeds,
     bool? isProcessingPayment,
@@ -62,17 +67,26 @@ class ShareHubState extends Equatable {
       requests: requests ?? this.requests,
       offers: offers ?? this.offers,
       likedRequests: likedRequests ?? this.likedRequests,
-      selectedRequest: selectedRequest ?? this.selectedRequest,
+      selectedRequest: selectedRequest == _unset
+          ? this.selectedRequest
+          : selectedRequest as ShareHubRequest?,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       isLoadingOffers: isLoadingOffers ?? this.isLoadingOffers,
       isCreating: isCreating ?? this.isCreating,
       isCreatingOffer: isCreatingOffer ?? this.isCreatingOffer,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
-      error: error ?? this.error,
-      selectedPriorityFilter: selectedPriorityFilter ?? this.selectedPriorityFilter,
-      selectedStatusFilter: selectedStatusFilter ?? this.selectedStatusFilter,
-      selectedCategoryFilter: selectedCategoryFilter ?? this.selectedCategoryFilter,
+      error: error == _unset ? this.error : error as String?,
+      selectedPriorityFilter: selectedPriorityFilter == _unset
+          ? this.selectedPriorityFilter
+          : selectedPriorityFilter as NeedPriority?,
+      selectedStatusFilter: selectedStatusFilter == _unset
+          ? this.selectedStatusFilter
+          : selectedStatusFilter as RequestStatus?,
+      selectedCategoryFilter: selectedCategoryFilter == _unset
+          ? this.selectedCategoryFilter
+          : selectedCategoryFilter as String?,
+      availableCategories: availableCategories ?? this.availableCategories,
       savedNeeds: savedNeeds ?? this.savedNeeds,
       isLoadingSavedNeeds: isLoadingSavedNeeds ?? this.isLoadingSavedNeeds,
       isProcessingPayment: isProcessingPayment ?? this.isProcessingPayment,
@@ -81,22 +95,23 @@ class ShareHubState extends Equatable {
 
   @override
   List<Object?> get props => [
-        requests,
-        offers,
-        likedRequests,
-        selectedRequest,
-        isLoading,
-        isLoadingMore,
-        isLoadingOffers,
-        isCreating,
-        isCreatingOffer,
-        hasReachedMax,
-        error,
+    requests,
+    offers,
+    likedRequests,
+    selectedRequest,
+    isLoading,
+    isLoadingMore,
+    isLoadingOffers,
+    isCreating,
+    isCreatingOffer,
+    hasReachedMax,
+    error,
         selectedPriorityFilter,
         selectedStatusFilter,
         selectedCategoryFilter,
+        availableCategories,
         savedNeeds,
-        isLoadingSavedNeeds,
-        isProcessingPayment,
-      ];
+    isLoadingSavedNeeds,
+    isProcessingPayment,
+  ];
 }

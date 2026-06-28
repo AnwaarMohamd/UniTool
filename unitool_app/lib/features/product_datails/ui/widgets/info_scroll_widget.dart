@@ -40,7 +40,7 @@ class InfoScrollWidget extends StatelessWidget {
       {
         'icon': Remix.checkbox_circle_line,
         'title': 'Status',
-        'val': tool.available ? "Available" : "Rented",
+        'val': tool.availabilityLabel,
         'color': tool.available ? Colors.green : Colors.red,
       },
     ];
@@ -68,9 +68,11 @@ class InfoScrollWidget extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(item['icon'] as IconData,
-                        size: 20,
-                        color: item['color'] as Color),
+                    Icon(
+                      item['icon'] as IconData,
+                      size: 20,
+                      color: item['color'] as Color,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       item['title'] as String,

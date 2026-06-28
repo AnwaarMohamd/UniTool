@@ -22,16 +22,12 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   Future<void> getRequestById(String requestId) async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      final request = await repository.getRequestById(requestId);
-      emit(state.copyWith(
-        selectedRequest: request,
-        isLoading: false,
-      ));
+      final request = _mergeFreshRequest(
+        await repository.getRequestById(requestId),
+      );
+      emit(state.copyWith(selectedRequest: request, isLoading: false));
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoading: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoading: false));
     }
   }
 
@@ -45,23 +41,26 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     }
 
     try {
-      final requests = await repository.getRequests(
-        priority: priority,
-        status: status,
-        limit: 20,
-        offset: 0,
+      final effectiveStatus = status ?? RequestStatus.active;
+      final requests = _mergeFreshRequests(
+        await repository.getRequests(
+          priority: priority,
+          status: effectiveStatus,
+          limit: 20,
+          offset: 0,
+        ),
       );
 
-      emit(state.copyWith(
-        requests: requests,
-        isLoading: false,
-        hasReachedMax: requests.length < 20,
-      ));
+      emit(
+        state.copyWith(
+          requests: requests,
+          availableCategories: _mergeCategoryOptions(requests),
+          isLoading: false,
+          hasReachedMax: requests.length < 20,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoading: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoading: false));
     }
   }
 
@@ -80,28 +79,30 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     emit(state.copyWith(isLoadingMore: true));
 
     try {
-      final newRequests = await repository.getRequests(
-        limit: 20,
-        offset: state.requests.length,
+      final newRequests = _mergeFreshRequests(
+        await repository.getRequests(
+          priority: state.selectedPriorityFilter,
+          status: state.selectedStatusFilter ?? RequestStatus.active,
+          category: state.selectedCategoryFilter,
+          limit: 20,
+          offset: state.requests.length,
+        ),
       );
 
       if (newRequests.isEmpty) {
-        emit(state.copyWith(
-          hasReachedMax: true,
-          isLoadingMore: false,
-        ));
+        emit(state.copyWith(hasReachedMax: true, isLoadingMore: false));
       } else {
-        emit(state.copyWith(
-          requests: [...state.requests, ...newRequests],
-          hasReachedMax: newRequests.length < 20,
-          isLoadingMore: false,
-        ));
+        emit(
+          state.copyWith(
+            requests: [...state.requests, ...newRequests],
+            availableCategories: _mergeCategoryOptions(newRequests),
+            hasReachedMax: newRequests.length < 20,
+            isLoadingMore: false,
+          ),
+        );
       }
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoadingMore: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoadingMore: false));
     }
   }
 
@@ -115,7 +116,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
       debugPrint('Description: $description');
       debugPrint('Priority: $priority (${priority.displayName})');
       debugPrint('Category: $category');
-      
+
       emit(state.copyWith(isCreating: true, error: null));
 
       final request = await repository.createRequest(
@@ -126,18 +127,18 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
       debugPrint('=== CUBIT: createRequest() SUCCESS ===');
       debugPrint('Created request ID: ${request.id}');
-      
-      emit(state.copyWith(
-        requests: [request, ...state.requests],
-        isCreating: false,
-      ));
+
+      emit(
+        state.copyWith(
+          requests: [request, ...state.requests],
+          availableCategories: _mergeCategoryOptions([request]),
+          isCreating: false,
+        ),
+      );
     } catch (e) {
       debugPrint('=== CUBIT: createRequest() FAILED ===');
       debugPrint('Error: $e');
-      emit(state.copyWith(
-        error: e.toString(),
-        isCreating: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isCreating: false));
     }
   }
 
@@ -145,7 +146,9 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       await repository.deleteRequest(requestId);
 
-      final updatedRequests = state.requests.where((r) => r.id != requestId).toList();
+      final updatedRequests = state.requests
+          .where((r) => r.id != requestId)
+          .toList();
       emit(state.copyWith(requests: updatedRequests));
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -158,50 +161,40 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
   Future<void> toggleLike(String requestId) async {
     try {
-      final requestIndex = state.requests.indexWhere((r) => r.id == requestId);
-      if (requestIndex == -1) return;
-
-      final request = state.requests[requestIndex];
       final hasLiked = state.likedRequests.contains(requestId);
 
       debugPrint('=== CUBIT: toggleLike() ===');
       debugPrint('Request ID: $requestId');
       debugPrint('Has liked: $hasLiked');
-      debugPrint('Current likes count: ${request.likesCount}');
 
       if (hasLiked) {
         debugPrint('Action: UNLIKING');
+        final updatedLikes = state.likedRequests
+            .where((id) => id != requestId)
+            .toList();
+        emit(
+          _updateRequestLikeCount(
+            state.copyWith(likedRequests: updatedLikes),
+            requestId,
+            -1,
+          ),
+        );
         await repository.unlikeRequest(requestId);
-        final updatedLikes = state.likedRequests.where((id) => id != requestId).toList();
-        emit(state.copyWith(
-          likedRequests: updatedLikes,
-          requests: List.from(state.requests)
-            ..[requestIndex] = request.copyWith(likesCount: request.likesCount - 1),
-        ));
         debugPrint('Unliked successfully');
       } else {
         debugPrint('Action: LIKING');
-        // Check if already liked in database before inserting
-        final alreadyLikedInDb = await repository.hasLikedRequest(requestId);
-        debugPrint('Already liked in DB: $alreadyLikedInDb');
-        
-        if (alreadyLikedInDb) {
-          debugPrint('Already liked in database, skipping insert');
-          // Just update local state
-          emit(state.copyWith(
-            likedRequests: [...state.likedRequests, requestId],
-          ));
-          return;
-        }
-        
+        emit(
+          _updateRequestLikeCount(
+            state.copyWith(likedRequests: [...state.likedRequests, requestId]),
+            requestId,
+            1,
+          ),
+        );
         await repository.likeRequest(requestId);
-        emit(state.copyWith(
-          likedRequests: [...state.likedRequests, requestId],
-          requests: List.from(state.requests)
-            ..[requestIndex] = request.copyWith(likesCount: request.likesCount + 1),
-        ));
         debugPrint('Liked successfully');
       }
+
+      await refreshRequest(requestId);
     } catch (e) {
       debugPrint('=== CUBIT: toggleLike() ERROR ===');
       debugPrint('Error: $e');
@@ -219,82 +212,87 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
       final offers = await repository.getOffers(requestId);
 
-      emit(state.copyWith(
-        offers: offers,
-        isLoadingOffers: false,
-      ));
+      emit(
+        _syncOfferCountFromOffers(
+          state.copyWith(offers: offers, isLoadingOffers: false),
+          requestId,
+          offers,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoadingOffers: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoadingOffers: false));
     }
   }
 
   Future<void> createOffer({
     required String needId,
-    required String productName,
-    required String productDescription,
+    required String message,
     required OfferType offerType,
     double? price,
-    String? message,
-    List<String> productImages = const [],
+    String? rentalPeriod,
+    String? imagePath,
   }) async {
     try {
       emit(state.copyWith(isCreatingOffer: true, error: null));
 
       final offer = await repository.createOffer(
         needId: needId,
-        productName: productName,
-        productDescription: productDescription,
+        message: message,
         offerType: offerType,
         price: price,
-        message: message,
-        productImages: productImages,
+        rentalPeriod: rentalPeriod,
+        imagePath: imagePath,
       );
 
-      emit(state.copyWith(
-        offers: [offer, ...state.offers],
-        isCreatingOffer: false,
-      ));
+      emit(
+        _updateRequestOfferCount(
+          state.copyWith(
+            offers: [offer, ...state.offers],
+            isCreatingOffer: false,
+          ),
+          needId,
+          1,
+        ),
+      );
+      await refreshRequest(needId);
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isCreatingOffer: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isCreatingOffer: false));
+      rethrow;
     }
   }
 
   Future<void> updateOffer({
     required String offerId,
-    String? productName,
-    String? productDescription,
-    List<String>? productImages,
+    String? message,
+    String? imagePath,
     OfferType? offerType,
     double? price,
-    String? message,
+    String? rentalPeriod,
   }) async {
     try {
       await repository.updateOffer(
         offerId: offerId,
-        productName: productName,
-        productDescription: productDescription,
-        productImages: productImages,
+        message: message,
+        imagePath: imagePath,
         offerType: offerType,
         price: price,
-        message: message,
+        rentalPeriod: rentalPeriod,
       );
 
       // Update local state
       final updatedOffers = state.offers.map((offer) {
         if (offer.id == offerId) {
           return offer.copyWith(
-            productName: productName ?? offer.productName,
-            productDescription: productDescription ?? offer.productDescription,
-            productImages: productImages ?? offer.productImages,
+            message: message ?? offer.message,
+            imageUrl:
+                imagePath != null &&
+                    (imagePath.startsWith('http://') ||
+                        imagePath.startsWith('https://'))
+                ? imagePath
+                : offer.imageUrl,
             offerType: offerType ?? offer.offerType,
             price: price ?? offer.price,
-            message: message ?? offer.message,
+            rentalPeriod: rentalPeriod ?? offer.rentalPeriod,
           );
         }
         return offer;
@@ -310,14 +308,19 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       await repository.updateOfferStatus(offerId, status);
 
+      String? needId;
       final updatedOffers = state.offers.map((offer) {
         if (offer.id == offerId) {
+          needId = offer.needId;
           return offer.copyWith(status: status);
         }
         return offer;
       }).toList();
 
       emit(state.copyWith(offers: updatedOffers));
+      if (needId != null) {
+        await loadOffers(needId!);
+      }
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -344,31 +347,20 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       await repository.acceptOffer(needId, offerId);
 
-      // Update need status
-      final updatedRequests = state.requests.map((request) {
-        if (request.id == needId) {
-          return request.copyWith(
-            status: RequestStatus.accepted,
-            acceptedOfferId: offerId,
-          );
-        }
-        return request;
-      }).toList();
-
       // Update offers - mark accepted offer and reject others
       final updatedOffers = state.offers.map((offer) {
         if (offer.id == offerId) {
           return offer.copyWith(status: OfferStatus.accepted);
-        } else if (offer.needId == needId && offer.status == OfferStatus.pending) {
+        } else if (offer.needId == needId &&
+            offer.status == OfferStatus.pending) {
           return offer.copyWith(status: OfferStatus.rejected);
         }
         return offer;
       }).toList();
 
-      emit(state.copyWith(
-        requests: updatedRequests,
-        offers: updatedOffers,
-      ));
+      emit(state.copyWith(offers: updatedOffers));
+      await refreshRequest(needId);
+      await loadOffers(needId);
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -382,17 +374,11 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       emit(state.copyWith(isLoading: true, error: null));
 
-      final requests = await repository.getMyRequests();
+      final requests = _mergeFreshRequests(await repository.getMyRequests());
 
-      emit(state.copyWith(
-        requests: requests,
-        isLoading: false,
-      ));
+      emit(state.copyWith(requests: requests, isLoading: false));
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoading: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoading: false));
     }
   }
 
@@ -402,15 +388,9 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
       final offers = await repository.getMyOffers();
 
-      emit(state.copyWith(
-        offers: offers,
-        isLoadingOffers: false,
-      ));
+      emit(state.copyWith(offers: offers, isLoadingOffers: false));
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoadingOffers: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoadingOffers: false));
     }
   }
 
@@ -422,24 +402,18 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       emit(state.copyWith(isLoadingSavedNeeds: true, error: null));
 
-      final savedNeeds = await repository.getSavedNeeds();
+      final savedNeeds = _mergeFreshRequests(await repository.getSavedNeeds());
 
-      emit(state.copyWith(
-        savedNeeds: savedNeeds,
-        isLoadingSavedNeeds: false,
-      ));
+      emit(state.copyWith(savedNeeds: savedNeeds, isLoadingSavedNeeds: false));
     } catch (e) {
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoadingSavedNeeds: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoadingSavedNeeds: false));
     }
   }
 
   Future<void> saveNeed(String needId) async {
     try {
       await repository.saveNeed(needId);
-      
+
       // Add to saved needs list if loaded
       ShareHubRequest? need;
       for (final request in state.requests) {
@@ -448,11 +422,9 @@ class ShareHubCubit extends Cubit<ShareHubState> {
           break;
         }
       }
-      
+
       if (need != null) {
-        emit(state.copyWith(
-          savedNeeds: [need, ...state.savedNeeds],
-        ));
+        emit(state.copyWith(savedNeeds: [need, ...state.savedNeeds]));
       }
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -462,9 +434,11 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   Future<void> unsaveNeed(String needId) async {
     try {
       await repository.unsaveNeed(needId);
-      
+
       // Remove from saved needs list
-      final updatedSavedNeeds = state.savedNeeds.where((r) => r.id != needId).toList();
+      final updatedSavedNeeds = state.savedNeeds
+          .where((r) => r.id != needId)
+          .toList();
       emit(state.copyWith(savedNeeds: updatedSavedNeeds));
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -507,6 +481,156 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     emit(state.copyWith(selectedRequest: request));
   }
 
+  ShareHubState _updateRequestLikeCount(
+    ShareHubState currentState,
+    String requestId,
+    int delta,
+  ) {
+    ShareHubRequest updateRequest(ShareHubRequest request) {
+      if (request.id != requestId) return request;
+      final nextCount = request.likesCount + delta;
+      return request.copyWith(likesCount: nextCount < 0 ? 0 : nextCount);
+    }
+
+    return currentState.copyWith(
+      requests: currentState.requests.map(updateRequest).toList(),
+      savedNeeds: currentState.savedNeeds.map(updateRequest).toList(),
+      selectedRequest: currentState.selectedRequest?.id == requestId
+          ? updateRequest(currentState.selectedRequest!)
+          : _unset,
+    );
+  }
+
+  ShareHubState _updateRequestOfferCount(
+    ShareHubState currentState,
+    String requestId,
+    int delta,
+  ) {
+    ShareHubRequest updateRequest(ShareHubRequest request) {
+      if (request.id != requestId) return request;
+      final nextCount = request.offersCount + delta;
+      return request.copyWith(offersCount: nextCount < 0 ? 0 : nextCount);
+    }
+
+    return currentState.copyWith(
+      requests: currentState.requests.map(updateRequest).toList(),
+      savedNeeds: currentState.savedNeeds.map(updateRequest).toList(),
+      selectedRequest: currentState.selectedRequest?.id == requestId
+          ? updateRequest(currentState.selectedRequest!)
+          : _unset,
+    );
+  }
+
+  ShareHubRequest _mergeFreshRequest(ShareHubRequest fresh) {
+    ShareHubRequest? existing;
+
+    for (final request in [
+      ...state.requests,
+      ...state.savedNeeds,
+      if (state.selectedRequest != null) state.selectedRequest!,
+    ]) {
+      if (request.id == fresh.id) {
+        existing = request;
+        break;
+      }
+    }
+
+    if (existing == null) return fresh;
+
+    return fresh.copyWith(
+      offersCount: fresh.offersCount > existing.offersCount
+          ? fresh.offersCount
+          : existing.offersCount,
+    );
+  }
+
+  List<ShareHubRequest> _mergeFreshRequests(
+    List<ShareHubRequest> freshRequests,
+  ) {
+    return freshRequests.map(_mergeFreshRequest).toList();
+  }
+
+  ShareHubState _syncOfferCountFromOffers(
+    ShareHubState currentState,
+    String requestId,
+    List<ShareHubOffer> offers,
+  ) {
+    final loadedCount = offers
+        .where((offer) => offer.needId == requestId)
+        .length;
+
+    ShareHubRequest updateRequest(ShareHubRequest request) {
+      if (request.id != requestId || loadedCount <= request.offersCount) {
+        return request;
+      }
+      return request.copyWith(offersCount: loadedCount);
+    }
+
+    return currentState.copyWith(
+      requests: currentState.requests.map(updateRequest).toList(),
+      savedNeeds: currentState.savedNeeds.map(updateRequest).toList(),
+      selectedRequest: currentState.selectedRequest?.id == requestId
+          ? updateRequest(currentState.selectedRequest!)
+          : _unset,
+    );
+  }
+
+  Future<void> refreshRequest(String requestId) async {
+    try {
+      final request = _mergeFreshRequest(
+        await repository.getRequestById(requestId),
+      );
+      final requestMatchesFilters = _requestMatchesFilters(request);
+      final updatedRequests = [...state.requests];
+      final requestIndex = updatedRequests.indexWhere((r) => r.id == requestId);
+
+      if (requestIndex == -1) {
+        if (requestMatchesFilters) {
+          updatedRequests.insert(0, request);
+        }
+      } else if (requestMatchesFilters) {
+        updatedRequests[requestIndex] = request;
+      } else {
+        updatedRequests.removeAt(requestIndex);
+      }
+
+      emit(
+        state.copyWith(
+          requests: updatedRequests,
+          availableCategories: _mergeCategoryOptions([request]),
+          selectedRequest: state.selectedRequest?.id == requestId
+              ? request
+              : _unset,
+        ),
+      );
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  bool _requestMatchesFilters(ShareHubRequest request) {
+    final category = state.selectedCategoryFilter;
+
+    if (state.selectedPriorityFilter != null &&
+        request.priority != state.selectedPriorityFilter) {
+      return false;
+    }
+    if (state.selectedStatusFilter != null &&
+        request.status != state.selectedStatusFilter) {
+      return false;
+    }
+    if (state.selectedStatusFilter == null &&
+        request.status == RequestStatus.completed) {
+      return false;
+    }
+    if (category != null &&
+        category.isNotEmpty &&
+        request.category != category) {
+      return false;
+    }
+    return true;
+  }
+
   // ============================================
   // FILTER OPERATIONS
   // ============================================
@@ -514,16 +638,24 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setPriorityFilter(NeedPriority? priority) {
     debugPrint('=== CUBIT: setPriorityFilter ===');
     debugPrint('New priority filter: ${priority?.displayName ?? "All"}');
-    
+
     // If selecting a filter, clear other filters to ensure only one is active
     if (priority != null) {
-      emit(state.copyWith(
-        selectedPriorityFilter: priority,
-        selectedStatusFilter: null,
-        selectedCategoryFilter: null,
-      ));
+      emit(
+        state.copyWith(
+          selectedPriorityFilter: priority,
+          selectedStatusFilter: null,
+          selectedCategoryFilter: null,
+        ),
+      );
     } else {
-      emit(state.copyWith(selectedPriorityFilter: null));
+      emit(
+        state.copyWith(
+          selectedPriorityFilter: null,
+          selectedStatusFilter: null,
+          selectedCategoryFilter: null,
+        ),
+      );
     }
     // Reload requests with new filter
     _loadRequestsWithFilters();
@@ -532,16 +664,24 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setStatusFilter(RequestStatus? status) {
     debugPrint('=== CUBIT: setStatusFilter ===');
     debugPrint('New status filter: ${status?.displayName ?? "All"}');
-    
+
     // If selecting a filter, clear other filters to ensure only one is active
     if (status != null) {
-      emit(state.copyWith(
-        selectedStatusFilter: status,
-        selectedPriorityFilter: null,
-        selectedCategoryFilter: null,
-      ));
+      emit(
+        state.copyWith(
+          selectedStatusFilter: status,
+          selectedPriorityFilter: null,
+          selectedCategoryFilter: null,
+        ),
+      );
     } else {
-      emit(state.copyWith(selectedStatusFilter: null));
+      emit(
+        state.copyWith(
+          selectedPriorityFilter: null,
+          selectedStatusFilter: null,
+          selectedCategoryFilter: null,
+        ),
+      );
     }
     // Reload requests with new filter
     _loadRequestsWithFilters();
@@ -550,65 +690,92 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   void setCategoryFilter(String? category) {
     debugPrint('=== CUBIT: setCategoryFilter ===');
     debugPrint('New category filter: ${category ?? "All"}');
-    
+
     // If selecting a filter, clear other filters to ensure only one is active
     if (category != null && category.isNotEmpty) {
-      emit(state.copyWith(
-        selectedCategoryFilter: category,
-        selectedPriorityFilter: null,
-        selectedStatusFilter: null,
-      ));
+      emit(
+        state.copyWith(
+          selectedCategoryFilter: category,
+          selectedPriorityFilter: null,
+          selectedStatusFilter: null,
+        ),
+      );
     } else {
-      emit(state.copyWith(selectedCategoryFilter: null));
+      emit(
+        state.copyWith(
+          selectedPriorityFilter: null,
+          selectedStatusFilter: null,
+          selectedCategoryFilter: null,
+        ),
+      );
     }
     // Reload requests with new filter
     _loadRequestsWithFilters();
   }
-  
+
   Future<void> _loadRequestsWithFilters() async {
     debugPrint('=== CUBIT: _loadRequestsWithFilters ===');
-    debugPrint('Priority: ${state.selectedPriorityFilter?.displayName ?? "All"}');
+    debugPrint(
+      'Priority: ${state.selectedPriorityFilter?.displayName ?? "All"}',
+    );
     debugPrint('Status: ${state.selectedStatusFilter?.displayName ?? "All"}');
     debugPrint('Category: ${state.selectedCategoryFilter ?? "All"}');
-    
+
     emit(state.copyWith(isLoading: true, error: null));
-    
+
     try {
-      final requests = await repository.getRequests(
-        priority: state.selectedPriorityFilter,
-        status: state.selectedStatusFilter,
-        category: state.selectedCategoryFilter,
-        limit: 20,
-        offset: 0,
+      final requests = _mergeFreshRequests(
+        await repository.getRequests(
+          priority: state.selectedPriorityFilter,
+          status: state.selectedStatusFilter ?? RequestStatus.active,
+          category: state.selectedCategoryFilter,
+          limit: 20,
+          offset: 0,
+        ),
       );
 
       debugPrint('Loaded ${requests.length} requests');
-      
-      emit(state.copyWith(
-        requests: requests,
-        isLoading: false,
-        hasReachedMax: requests.length < 20,
-      ));
+
+      emit(
+        state.copyWith(
+          requests: requests,
+          availableCategories: _mergeCategoryOptions(requests),
+          isLoading: false,
+          hasReachedMax: requests.length < 20,
+        ),
+      );
     } catch (e) {
       debugPrint('Error loading filtered requests: $e');
-      emit(state.copyWith(
-        error: e.toString(),
-        isLoading: false,
-      ));
+      emit(state.copyWith(error: e.toString(), isLoading: false));
     }
   }
 
   void clearFilters() {
     debugPrint('=== CUBIT: clearFilters ===');
-    emit(state.copyWith(
-      selectedPriorityFilter: null,
-      selectedStatusFilter: null,
-      selectedCategoryFilter: null,
-    ));
+    emit(
+      state.copyWith(
+        selectedPriorityFilter: null,
+        selectedStatusFilter: null,
+        selectedCategoryFilter: null,
+      ),
+    );
     loadRequests();
   }
 
   List<String> getAvailableCategories() {
-    return state.requests.map((r) => r.category).toSet().toList()..sort();
+    return _mergeCategoryOptions();
+  }
+
+  List<String> _mergeCategoryOptions([
+    List<ShareHubRequest> requests = const [],
+  ]) {
+    final categories = <String>{
+      ...state.availableCategories,
+      ...state.requests.map((request) => request.category),
+      ...requests.map((request) => request.category),
+      if (state.selectedCategoryFilter != null) state.selectedCategoryFilter!,
+    };
+    categories.removeWhere((category) => category.trim().isEmpty);
+    return categories.toList()..sort();
   }
 }

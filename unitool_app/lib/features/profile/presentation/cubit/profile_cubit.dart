@@ -11,6 +11,8 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   ProfileCubit(this._repository) : super(ProfileInitial());
 
+  static Future<void> Function()? onDashboardChanged;
+
   /// تحميل بيانات المستخدم
   Future<void> loadUserProfile() async {
     if (isClosed) return;

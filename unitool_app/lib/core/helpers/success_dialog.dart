@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 
@@ -64,7 +65,16 @@ Future<void> showSuccessDialog(
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: onPressed ?? () => Navigator.pop(ctx),
+                onPressed: () {
+                  debugPrint(
+                    '[SuccessDialog] button pressed: title="$title", hasCustomCallback=${onPressed != null}',
+                  );
+                  if (onPressed != null) {
+                    onPressed();
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                },
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),

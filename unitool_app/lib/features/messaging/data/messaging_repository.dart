@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../notifications/data/notification_repository.dart';
 import 'conversation_model.dart';
@@ -15,8 +18,15 @@ class MessagingRepository {
   }) : _supabase = supabase ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
+  static const Uuid _uuid = Uuid();
   static final Map<String, List<ConversationSummary>> _memoryCache = {};
+  static final ValueNotifier<int> unreadConversationCount = ValueNotifier<int>(
+    0,
+  );
+  static bool? _messageAttachmentsSupported;
   static const String _cachePrefix = 'conversation_summaries_';
+  static const String paymentWelcomeMessage =
+      'Your payment was successful! You can now use this chat to arrange the pickup location, pickup time, and any other details regarding this item.';
 
   String? get currentUserId => _supabase.auth.currentUser?.id;
 
@@ -25,7 +35,10 @@ class MessagingRepository {
     if (userId == null) return const [];
 
     final memory = _memoryCache[userId];
-    if (memory != null) return memory;
+    if (memory != null) {
+      _publishUnreadCount(memory);
+      return memory;
+    }
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('$_cachePrefix$userId');
@@ -37,13 +50,13 @@ class MessagingRepository {
     final cached = decoded
         .whereType<Map>()
         .map(
-          (entry) => ConversationSummary.fromCache(
-            Map<String, dynamic>.from(entry),
-          ),
+          (entry) =>
+              ConversationSummary.fromCache(Map<String, dynamic>.from(entry)),
         )
         .where((summary) => summary.id.isNotEmpty)
         .toList(growable: false);
     _memoryCache[userId] = cached;
+    _publishUnreadCount(cached);
     return cached;
   }
 
@@ -56,12 +69,22 @@ class MessagingRepository {
     String? rentalId,
     String? needTitle,
     String conversationType = 'marketplace',
+    bool createPaymentWelcomeMessage = false,
   }) async {
     final userId = currentUserId;
+    debugPrint(
+      '[Messaging] getOrCreateConversationWith entered: currentUserId=$userId, otherUserId=$otherUserId, '
+      'needId=$needId, rentalId=$rentalId, conversationType=$conversationType, '
+      'createPaymentWelcomeMessage=$createPaymentWelcomeMessage',
+    );
     if (userId == null) {
+      debugPrint('[Messaging] abort: current user is null');
       throw Exception('You must be signed in to start a conversation.');
     }
     if (userId == otherUserId) {
+      debugPrint(
+        '[Messaging] abort: current user matches other user ($userId)',
+      );
       throw Exception('You cannot message yourself.');
     }
 
@@ -69,38 +92,215 @@ class MessagingRepository {
     final user1 = userId.compareTo(otherUserId) < 0 ? userId : otherUserId;
     final user2 = userId.compareTo(otherUserId) < 0 ? otherUserId : userId;
 
-    // Try to find existing conversation
+    try {
+      // Try to find existing conversation
+      debugPrint(
+        '[Messaging] querying conversations by participant pair: user_1_id=$user1, user_2_id=$user2',
+      );
+      debugPrint(
+        '[Messaging] existing conversation SELECT starting: conversations.select(id)'
+        '.eq(user_1_id, $user1).eq(user_2_id, $user2).maybeSingle()',
+      );
+      final Map<String, dynamic>? existing;
+      try {
+        existing = await _supabase
+            .from('conversations')
+            .select('id')
+            .eq('user_1_id', user1)
+            .eq('user_2_id', user2)
+            .maybeSingle();
+      } on PostgrestException catch (error) {
+        _logSupabaseError(
+          'existing conversation SELECT failed: conversations.select(id)'
+          '.eq(user_1_id, $user1).eq(user_2_id, $user2).maybeSingle()',
+          error,
+        );
+        rethrow;
+      }
+
+      String conversationId;
+      if (existing != null && existing['id'] != null) {
+        conversationId = existing['id'].toString();
+        debugPrint(
+          '[Messaging] existing conversation found: conversationId=$conversationId',
+        );
+      } else {
+        // Create new conversation
+        conversationId = _uuid.v4();
+        final payload = <String, dynamic>{
+          'id': conversationId,
+          'user_1_id': user1,
+          'user_2_id': user2,
+          'type': conversationType,
+          'updated_at': DateTime.now().toIso8601String(),
+        };
+
+        // Add need_id for Share Hub conversations
+        if (needId != null && conversationType == 'share_hub') {
+          payload['need_id'] = needId;
+        }
+
+        debugPrint(
+          '[Messaging] plain INSERT starting: conversations.insert($payload)',
+        );
+        try {
+          await _supabase.from('conversations').insert(payload);
+        } on PostgrestException catch (error) {
+          _logSupabaseError(
+            'plain INSERT failed: conversations.insert($payload)',
+            error,
+          );
+          rethrow;
+        }
+        debugPrint(
+          '[Messaging] plain INSERT success: conversationId=$conversationId',
+        );
+      }
+
+      await _ensureConversationParticipant(conversationId, userId);
+      await _ensureConversationParticipant(conversationId, otherUserId);
+      debugPrint(
+        '[Messaging] participants inserted/verified: conversationId=$conversationId, '
+        'currentUserId=$userId, otherUserId=$otherUserId',
+      );
+
+      debugPrint(
+        '[Messaging] post-participant SELECT starting: conversations.select(id).eq(id, $conversationId).single()',
+      );
+      try {
+        final createdConversation = await _supabase
+            .from('conversations')
+            .select('id')
+            .eq('id', conversationId)
+            .single();
+        conversationId = createdConversation['id'].toString();
+        debugPrint(
+          '[Messaging] post-participant SELECT success: conversationId=$conversationId',
+        );
+      } on PostgrestException catch (error) {
+        _logSupabaseError(
+          'post-participant SELECT failed: conversations.select(id).eq(id, $conversationId).single()',
+          error,
+        );
+        rethrow;
+      }
+
+      if (createPaymentWelcomeMessage) {
+        debugPrint(
+          '[Messaging] payment welcome message step starting: conversationId=$conversationId',
+        );
+        await _ensurePaymentWelcomeMessage(conversationId, userId);
+        debugPrint(
+          '[Messaging] payment welcome message step complete: conversationId=$conversationId',
+        );
+      }
+
+      debugPrint(
+        '[Messaging] returning conversationId=$conversationId from getOrCreateConversationWith',
+      );
+      return conversationId;
+    } on PostgrestException catch (error) {
+      _logSupabaseError('getOrCreateConversationWith failed', error);
+      rethrow;
+    }
+  }
+
+  Future<void> _ensureConversationParticipant(
+    String conversationId,
+    String userId,
+  ) async {
+    debugPrint(
+      '[Messaging] ensuring conversation_participant: conversationId=$conversationId, userId=$userId',
+    );
+    debugPrint(
+      '[Messaging] participant SELECT starting: conversation_participants.select(conversation_id)'
+      '.eq(conversation_id, $conversationId).eq(user_id, $userId).maybeSingle()',
+    );
+    final Map<String, dynamic>? existing;
+    try {
+      existing = await _supabase
+          .from('conversation_participants')
+          .select('conversation_id')
+          .eq('conversation_id', conversationId)
+          .eq('user_id', userId)
+          .maybeSingle();
+    } on PostgrestException catch (error) {
+      _logSupabaseError(
+        'participant SELECT failed: conversation_participants.select(conversation_id)'
+        '.eq(conversation_id, $conversationId).eq(user_id, $userId).maybeSingle()',
+        error,
+      );
+      rethrow;
+    }
+
+    if (existing != null) {
+      debugPrint(
+        '[Messaging] conversation_participant already exists for conversationId=$conversationId, userId=$userId',
+      );
+      return;
+    }
+
+    final payload = {'conversation_id': conversationId, 'user_id': userId};
+    debugPrint(
+      '[Messaging] participant INSERT starting: conversation_participants.insert($payload)',
+    );
+    try {
+      await _supabase.from('conversation_participants').insert(payload);
+    } on PostgrestException catch (error) {
+      _logSupabaseError(
+        'participant INSERT failed: conversation_participants.insert($payload)',
+        error,
+      );
+      rethrow;
+    }
+    debugPrint(
+      '[Messaging] conversation_participant insert success: conversationId=$conversationId, userId=$userId',
+    );
+  }
+
+  Future<void> _ensurePaymentWelcomeMessage(
+    String conversationId,
+    String senderId,
+  ) async {
+    debugPrint(
+      '[Messaging] ensuring payment welcome message: conversationId=$conversationId, senderId=$senderId',
+    );
     final existing = await _supabase
-        .from('conversations')
+        .from('messages')
         .select('id')
-        .eq('user_1_id', user1)
-        .eq('user_2_id', user2)
+        .eq('conversation_id', conversationId)
+        .eq('content', paymentWelcomeMessage)
+        .limit(1)
         .maybeSingle();
 
-    if (existing != null && existing['id'] != null) {
-      return existing['id'].toString();
+    if (existing != null) {
+      debugPrint(
+        '[Messaging] payment welcome message already exists for conversationId=$conversationId',
+      );
+      return;
     }
 
-    // Create new conversation
-    final payload = <String, dynamic>{
-      'user_1_id': user1,
-      'user_2_id': user2,
-      'type': conversationType,
-      'updated_at': DateTime.now().toIso8601String(),
-    };
-
-    // Add need_id for Share Hub conversations
-    if (needId != null && conversationType == 'share_hub') {
-      payload['need_id'] = needId;
-    }
-
-    final conversation = await _supabase
+    final now = DateTime.now().toIso8601String();
+    await _supabase.from('messages').insert({
+      'conversation_id': conversationId,
+      'sender_id': senderId,
+      'content': paymentWelcomeMessage,
+      'status': 'sent',
+    });
+    debugPrint(
+      '[Messaging] payment welcome message insert success for conversationId=$conversationId',
+    );
+    await _supabase
         .from('conversations')
-        .insert(payload)
-        .select('id')
-        .single();
-
-    return conversation['id'].toString();
+        .update({
+          'last_message': paymentWelcomeMessage,
+          'last_message_at': now,
+          'updated_at': now,
+        })
+        .eq('id', conversationId);
+    debugPrint(
+      '[Messaging] conversation metadata updated with welcome message for conversationId=$conversationId',
+    );
   }
 
   Stream<List<ChatMessage>> watchMessages(String conversationId) {
@@ -114,6 +314,46 @@ class MessagingRepository {
               .map((row) => ChatMessage.fromJson(row))
               .toList(growable: false),
         );
+  }
+
+  Future<bool> isConversationUnlocked(String conversationId) async {
+    final userId = currentUserId;
+    if (userId == null) return false;
+
+    final existing = await _supabase
+        .from('messages')
+        .select('id')
+        .eq('conversation_id', conversationId)
+        .eq('content', paymentWelcomeMessage)
+        .limit(1)
+        .maybeSingle();
+
+    return existing != null;
+  }
+
+  Future<bool> supportsMessageAttachments() async {
+    final cached = _messageAttachmentsSupported;
+    if (cached != null) return cached;
+
+    try {
+      await _supabase
+          .from('messages')
+          .select('attachment_url, attachment_type')
+          .limit(1);
+      _messageAttachmentsSupported = true;
+      return true;
+    } on PostgrestException catch (error) {
+      if (error.code == '42703' ||
+          error.message.contains('attachment_url') ||
+          error.message.contains('attachment_type')) {
+        debugPrint(
+          '[Messaging] message attachment columns are not available; attachment UI will be disabled.',
+        );
+        _messageAttachmentsSupported = false;
+        return false;
+      }
+      rethrow;
+    }
   }
 
   Future<void> sendMessage({
@@ -131,20 +371,33 @@ class MessagingRepository {
       return;
     }
 
-    await _supabase.from('messages').insert({
+    final hasAttachment = attachmentUrl != null && attachmentUrl.isNotEmpty;
+    final attachmentsSupported = hasAttachment
+        ? await supportsMessageAttachments()
+        : false;
+    final fallbackContent = attachmentType == 'image' ? 'Photo' : 'File';
+    final messageContent = trimmed.isEmpty ? fallbackContent : trimmed;
+    final payload = <String, dynamic>{
       'conversation_id': conversationId,
       'sender_id': senderId,
-      'content': trimmed.isEmpty ? (attachmentType == 'image' ? '📷 Photo' : '📎 File') : trimmed,
-      'attachment_url': attachmentUrl,
-      'attachment_type': attachmentType,
+      'content': hasAttachment && !attachmentsSupported
+          ? '$messageContent: $attachmentUrl'
+          : messageContent,
       'status': 'sent',
-    });
+    };
+
+    if (hasAttachment && attachmentsSupported) {
+      payload['attachment_url'] = attachmentUrl;
+      payload['attachment_type'] = attachmentType;
+    }
+
+    await _supabase.from('messages').insert(payload);
 
     // Update conversation's last_message and updated_at
     await _supabase
         .from('conversations')
         .update({
-          'last_message': trimmed.isEmpty ? (attachmentType == 'image' ? '📷 Photo' : '📎 File') : trimmed,
+          'last_message': payload['content'],
           'last_message_at': DateTime.now().toIso8601String(),
           'updated_at': DateTime.now().toIso8601String(),
         })
@@ -170,10 +423,7 @@ class MessagingRepository {
     await storage.upload(
       path,
       file,
-      fileOptions: FileOptions(
-        upsert: false,
-        contentType: attachmentType,
-      ),
+      fileOptions: FileOptions(upsert: false, contentType: attachmentType),
     );
 
     return storage.getPublicUrl(path);
@@ -183,12 +433,54 @@ class MessagingRepository {
     final userId = currentUserId;
     if (userId == null) return;
 
-    await _supabase
-        .from('messages')
-        .update({'status': 'read'})
-        .eq('conversation_id', conversationId)
-        .neq('sender_id', userId)
-        .neq('status', 'read');
+    try {
+      await markConversationReadLocally(conversationId);
+      await _supabase
+          .from('messages')
+          .update({'status': 'read'})
+          .eq('conversation_id', conversationId)
+          .neq('sender_id', userId)
+          .neq('status', 'read');
+      await _refreshCachedConversation(conversationId, userId);
+    } catch (error) {
+      debugPrint(
+        '[Messaging] markConversationRead failed for $conversationId: $error',
+      );
+    }
+  }
+
+  Future<void> markConversationReadLocally(
+    String conversationId, {
+    int unreadCountHint = 0,
+  }) async {
+    final userId = currentUserId;
+    if (userId == null) return;
+
+    final cached = _memoryCache[userId];
+    if (cached == null || cached.isEmpty) {
+      if (unreadCountHint > 0) {
+        _publishUnreadCountValue(
+          (unreadConversationCount.value - unreadCountHint).clamp(0, 1 << 31),
+        );
+      }
+      return;
+    }
+
+    var foundConversation = false;
+    final updated = cached
+        .map((summary) {
+          if (summary.id != conversationId) return summary;
+          foundConversation = true;
+          return summary.copyWith(unreadCount: 0);
+        })
+        .toList(growable: false);
+    if (!foundConversation && unreadCountHint > 0) {
+      _publishUnreadCountValue(
+        (unreadConversationCount.value - unreadCountHint).clamp(0, 1 << 31),
+      );
+      return;
+    }
+    await _saveConversationCache(userId, updated);
   }
 
   Future<List<ConversationSummary>> fetchConversations() async {
@@ -303,9 +595,9 @@ class MessagingRepository {
           profile['avatar_url']?.toString() ??
           'https://ui-avatars.com/api/?name=Student',
       lastMessage: lastMessage?['content']?.toString() ?? 'No messages yet',
-      lastMessageAt:
-          DateTime.tryParse(lastMessage?['created_at']?.toString() ?? '')
-              ?.toLocal(),
+      lastMessageAt: DateTime.tryParse(
+        lastMessage?['created_at']?.toString() ?? '',
+      )?.toLocal(),
       unreadCount: (unreadRows as List).length,
       productChatInfo: productInfo,
     );
@@ -362,7 +654,9 @@ class MessagingRepository {
 
       return ProductChatInfo(
         productName: item['name']?.toString() ?? 'Item',
-        productPrice: (item['price'] is num) ? (item['price'] as num).toDouble() : 0.0,
+        productPrice: (item['price'] is num)
+            ? (item['price'] as num).toDouble()
+            : 0.0,
         productImage: (item['images'] as List?)?.firstOrNull?.toString(),
         offerType: needOffer['offer_type']?.toString() ?? 'Rental',
       );
@@ -401,7 +695,7 @@ class MessagingRepository {
 
     // Verify the conversation matches the requested context
     final convType = conv['type']?.toString() ?? 'marketplace';
-    
+
     if (convType == 'share_hub' && needId != null) {
       final convNeedId = conv['need_id']?.toString();
       if (convNeedId != needId) return null;
@@ -435,12 +729,32 @@ class MessagingRepository {
     }
 
     yield* _supabase
-        .from('conversations')
+        .from('messages')
         .stream(primaryKey: ['id'])
         .asyncMap((_) => fetchConversations());
   }
 
-  Stream<ConversationSummary?> watchConversationSummary(String conversationId) async* {
+  Future<void> _refreshCachedConversation(
+    String conversationId,
+    String userId,
+  ) async {
+    final cached = _memoryCache[userId];
+    if (cached == null || cached.isEmpty) return;
+
+    final updatedSummary = await fetchConversationSummary(conversationId);
+    if (updatedSummary == null) return;
+
+    final updated = cached
+        .map(
+          (summary) => summary.id == conversationId ? updatedSummary : summary,
+        )
+        .toList(growable: false);
+    await _saveConversationCache(userId, updated);
+  }
+
+  Stream<ConversationSummary?> watchConversationSummary(
+    String conversationId,
+  ) async* {
     final userId = currentUserId;
     if (userId == null) {
       yield null;
@@ -463,11 +777,36 @@ class MessagingRepository {
     List<ConversationSummary> summaries,
   ) async {
     _memoryCache[userId] = summaries;
+    _publishUnreadCount(summaries);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       '$_cachePrefix$userId',
       jsonEncode(summaries.map((summary) => summary.toCache()).toList()),
     );
+  }
+
+  static void _publishUnreadCount(List<ConversationSummary> summaries) {
+    final count = summaries.fold<int>(
+      0,
+      (total, summary) => total + summary.unreadCount,
+    );
+    _publishUnreadCountValue(count);
+  }
+
+  static void _publishUnreadCountValue(int count) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      _setUnreadCount(count);
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _setUnreadCount(count);
+    });
+  }
+
+  static void _setUnreadCount(int count) {
+    if (unreadConversationCount.value != count) {
+      unreadConversationCount.value = count;
+    }
   }
 
   bool _sameConversationSnapshot(
@@ -496,5 +835,12 @@ class MessagingRepository {
         .eq('id', userId)
         .maybeSingle();
     return Map<String, dynamic>.from(response ?? const {});
+  }
+
+  void _logSupabaseError(String action, PostgrestException error) {
+    debugPrint(
+      '[Messaging] $action: code=${error.code}, message=${error.message}, '
+      'details=${error.details}, hint=${error.hint}',
+    );
   }
 }
