@@ -287,6 +287,8 @@ class CheckoutRepository {
         needTitle: productName,
         conversationType: 'share_hub',
         createPaymentWelcomeMessage: true,
+        paymentItemName: productName,
+        paymentTotal: amount,
       );
       await _supabaseClient
           .from('need_offers')

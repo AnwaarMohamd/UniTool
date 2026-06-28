@@ -27,6 +27,8 @@ class MessagingRepository {
   static const String _cachePrefix = 'conversation_summaries_';
   static const String paymentWelcomeMessage =
       'Your payment was successful! You can now use this chat to arrange the pickup location, pickup time, and any other details regarding this item.';
+  static const String _paymentWelcomeMessageTail =
+      'You can now use this chat to arrange the pickup location, pickup time, and any other details regarding this item.';
 
   String? get currentUserId => _supabase.auth.currentUser?.id;
 
@@ -79,6 +81,8 @@ class MessagingRepository {
     String? needTitle,
     String conversationType = 'marketplace',
     bool createPaymentWelcomeMessage = false,
+    String? paymentItemName,
+    double? paymentTotal,
   }) async {
     final userId = currentUserId;
     debugPrint(
@@ -198,7 +202,12 @@ class MessagingRepository {
         debugPrint(
           '[Messaging] payment welcome message step starting: conversationId=$conversationId',
         );
-        await _ensurePaymentWelcomeMessage(conversationId, userId);
+        await _ensurePaymentWelcomeMessage(
+          conversationId,
+          userId,
+          itemName: paymentItemName ?? needTitle,
+          total: paymentTotal,
+        );
         debugPrint(
           '[Messaging] payment welcome message step complete: conversationId=$conversationId',
         );
@@ -269,20 +278,37 @@ class MessagingRepository {
 
   Future<void> _ensurePaymentWelcomeMessage(
     String conversationId,
-    String senderId,
-  ) async {
+    String senderId, {
+    String? itemName,
+    double? total,
+  }) async {
     debugPrint(
       '[Messaging] ensuring payment welcome message: conversationId=$conversationId, senderId=$senderId',
     );
+    final content = _paymentWelcomeMessageFor(itemName: itemName, total: total);
     final existing = await _supabase
         .from('messages')
-        .select('id')
+        .select('id, content')
         .eq('conversation_id', conversationId)
-        .eq('content', paymentWelcomeMessage)
+        .ilike('content', '%$_paymentWelcomeMessageTail')
         .limit(1)
         .maybeSingle();
 
     if (existing != null) {
+      if (existing['content'] != content) {
+        await _supabase
+            .from('messages')
+            .update({'content': content})
+            .eq('id', existing['id'].toString());
+        await _supabase
+            .from('conversations')
+            .update({
+              'last_message': content,
+              'last_message_at': DateTime.now().toIso8601String(),
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', conversationId);
+      }
       debugPrint(
         '[Messaging] payment welcome message already exists for conversationId=$conversationId',
       );
@@ -293,7 +319,7 @@ class MessagingRepository {
     await _supabase.from('messages').insert({
       'conversation_id': conversationId,
       'sender_id': senderId,
-      'content': paymentWelcomeMessage,
+      'content': content,
       'status': 'sent',
     });
     debugPrint(
@@ -302,7 +328,7 @@ class MessagingRepository {
     await _supabase
         .from('conversations')
         .update({
-          'last_message': paymentWelcomeMessage,
+          'last_message': content,
           'last_message_at': now,
           'updated_at': now,
         })
@@ -310,6 +336,16 @@ class MessagingRepository {
     debugPrint(
       '[Messaging] conversation metadata updated with welcome message for conversationId=$conversationId',
     );
+  }
+
+  String _paymentWelcomeMessageFor({String? itemName, double? total}) {
+    final name = itemName?.trim();
+    if (name == null || name.isEmpty || total == null) {
+      return paymentWelcomeMessage;
+    }
+    return 'Your payment for $name has been successful! 💸\n'
+        'Total: EGP ${total.toStringAsFixed(2)}.\n\n'
+        '$_paymentWelcomeMessageTail';
   }
 
   Stream<List<ChatMessage>> watchMessages(String conversationId) {

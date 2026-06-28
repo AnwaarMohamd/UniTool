@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/my_tools/data/my_tools_repository.dart';
 
@@ -28,13 +31,29 @@ class MyToolsActionSuccess extends MyToolsState {
 }
 
 class MyToolsCubit extends Cubit<MyToolsState> {
-  MyToolsCubit(this._repository) : super(MyToolsInitial());
+  MyToolsCubit(this._repository) : super(MyToolsInitial()) {
+    _watchMyTools();
+  }
 
   final MyToolsRepository _repository;
+  StreamSubscription<List<Map<String, dynamic>>>? _itemsSubscription;
 
   /// Static callback invoked after an item is created/updated so the
   /// currently active MyToolsCubit can re-fetch the list automatically.
   static void Function()? onItemChanged;
+
+  void _watchMyTools() {
+    _itemsSubscription = Supabase.instance.client
+        .from('items')
+        .stream(primaryKey: ['id'])
+        .listen((_) {
+          final currentState = state;
+          if (currentState is MyToolsLoaded ||
+              currentState is MyToolsActionSuccess) {
+            loadTools();
+          }
+        });
+  }
 
   Future<void> loadTools() async {
     if (isClosed) return;
@@ -72,5 +91,11 @@ class MyToolsCubit extends Cubit<MyToolsState> {
       if (isClosed) return;
       emit(MyToolsError(error.toString().replaceFirst('Exception: ', '')));
     }
+  }
+
+  @override
+  Future<void> close() {
+    _itemsSubscription?.cancel();
+    return super.close();
   }
 }

@@ -195,6 +195,8 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                                       'marketplace',
                                                   createPaymentWelcomeMessage:
                                                       true,
+                                                  paymentItemName: tool.title,
+                                                  paymentTotal: totalDue,
                                                 );
                                         debugPrint(
                                           '[MessageOwner][rental] getOrCreateConversationWith returned conversationId=$conversationId',

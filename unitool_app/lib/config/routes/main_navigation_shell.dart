@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 import 'package:unitool_app/features/chat/presentation/ui/chat_list_screen.dart';
 import 'package:unitool_app/features/home/data/repos/home_repository.dart';
@@ -22,11 +23,23 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
+  final MessagingRepository _messagingRepository = MessagingRepository();
+  StreamSubscription? _unreadSubscription;
 
   @override
   void initState() {
     super.initState();
-    MessagingRepository().refreshUnreadConversationCount();
+    _unreadSubscription = _messagingRepository.watchConversations().listen(
+      (_) {},
+      onError: (_) => _messagingRepository.refreshUnreadConversationCount(),
+    );
+    _messagingRepository.refreshUnreadConversationCount();
+  }
+
+  @override
+  void dispose() {
+    _unreadSubscription?.cancel();
+    super.dispose();
   }
 
   void _onTabTapped(int index) {
@@ -95,11 +108,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Icon(
-                  Remix.add_fill,
-                  color: Colors.white,
-                  size: 30,
-                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 30),
               ),
             ],
           ),
@@ -152,7 +161,7 @@ class _AiAssistantFab extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(Remix.robot_2_fill, color: Colors.white, size: 24),
+            const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
             Positioned(
               right: 8,
               top: 8,

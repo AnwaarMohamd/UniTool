@@ -2,7 +2,6 @@
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/features/profile/data/repos/profile_repository.dart';
 import 'profile_state.dart';
 
@@ -23,10 +22,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       final profileModel = await _repository.fetchUserProfile();
       if (isClosed) return;
 
-      final authUser = Supabase.instance.client.auth.currentUser;
-      final avatarUrl = authUser?.userMetadata?['avatar_url'];
-
-      emit(ProfileLoaded(profile: profileModel, avatarUrl: avatarUrl));
+      emit(ProfileLoaded(profile: profileModel));
     } catch (e) {
       if (isClosed) return;
       emit(ProfileError(e.toString()));
@@ -44,11 +40,12 @@ class ProfileCubit extends Cubit<ProfileState> {
     try {
       final newUrl = await _repository.uploadAvatar(file);
       if (isClosed) return;
-
-      emit(const ProfileActionSuccess("Profile image updated successfully!"));
-
       // تحديث الحالة بالصورة الجديدة
-      emit(ProfileLoaded(profile: currentState.profile, avatarUrl: newUrl));
+      emit(
+        ProfileLoaded(
+          profile: currentState.profile.copyWith(avatarUrl: newUrl),
+        ),
+      );
     } catch (e) {
       if (isClosed) return;
       emit(ProfileError(e.toString()));

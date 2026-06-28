@@ -7,6 +7,7 @@ class UserProfileModel {
   final String university;
   final String faculty;
   final String studentIdUrl;
+  final String avatarUrl;
 
   final int itemsListed;
   final int activeRentals;
@@ -20,6 +21,7 @@ class UserProfileModel {
     required this.university,
     required this.faculty,
     required this.studentIdUrl,
+    this.avatarUrl = '',
     this.itemsListed = 0,
     this.activeRentals = 0,
     this.totalEarnings = 0.0,
@@ -30,6 +32,7 @@ class UserProfileModel {
     String? fullName,
     String? university,
     String? faculty,
+    String? avatarUrl,
     int? itemsListed,
     int? activeRentals,
     double? totalEarnings,
@@ -42,6 +45,7 @@ class UserProfileModel {
       university: university ?? this.university,
       faculty: faculty ?? this.faculty,
       studentIdUrl: studentIdUrl,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       itemsListed: itemsListed ?? this.itemsListed,
       activeRentals: activeRentals ?? this.activeRentals,
       totalEarnings: totalEarnings ?? this.totalEarnings,
@@ -64,7 +68,8 @@ class UserProfileModel {
       email: json['email'] ?? authEmail,
       university: json['university'] ?? 'University',
       faculty: json['faculty'] ?? 'Faculty',
-      studentIdUrl: json['student_id_url'] ?? '',
+      studentIdUrl: json['student_id_path'] ?? json['student_id_url'] ?? '',
+      avatarUrl: json['avatar_url']?.toString() ?? '',
       itemsListed: itemsListed,
       activeRentals: activeRentals,
       totalEarnings: totalEarnings,

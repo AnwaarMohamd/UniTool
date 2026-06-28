@@ -8,8 +8,7 @@ class ProfileInitial extends ProfileState {}
 class ProfileLoading extends ProfileState {}
 class ProfileLoaded extends ProfileState {
   final UserProfileModel profile;
-  final String? avatarUrl;
-  const ProfileLoaded({required this.profile, this.avatarUrl});
+  const ProfileLoaded({required this.profile});
 }
 class ProfileError extends ProfileState {
   final String message;

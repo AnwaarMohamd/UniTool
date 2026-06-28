@@ -52,8 +52,6 @@ class AddItemModel {
       'rental_period': isForRent ? rentalPeriod.trim() : 'sale_only',
       'availability_date': availabilityDate?.toIso8601String().split('T').first,
       'location': location.trim(),
-      'latitude': latitude,
-      'longitude': longitude,
       'deposit': isForRent ? deposit : null,
       'image_paths': [...existingImageUrls, ...uploadedImagePaths],
     };

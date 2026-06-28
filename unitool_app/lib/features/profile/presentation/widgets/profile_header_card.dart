@@ -95,8 +95,9 @@ class ProfileHeaderCard extends StatelessWidget {
                             IconButton.filledTonal(
                               tooltip: 'Edit profile',
                               style: IconButton.styleFrom(
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.16),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.16,
+                                ),
                                 foregroundColor: Colors.white,
                               ),
                               onPressed: onEditPressed,
@@ -168,6 +169,11 @@ class _EditableAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasAvatar =
+        avatarUrl != null &&
+        avatarUrl!.isNotEmpty &&
+        avatarUrl!.startsWith('http'); // 🔥 FIX
+
     return GestureDetector(
       onTap: () async {
         final image = await ImagePickerHelper.pickImage();
@@ -189,10 +195,8 @@ class _EditableAvatar extends StatelessWidget {
             ),
             child: CircleAvatar(
               backgroundColor: Colors.white.withValues(alpha: 0.18),
-              backgroundImage: avatarUrl == null || avatarUrl!.isEmpty
-                  ? null
-                  : NetworkImage(avatarUrl!),
-              child: avatarUrl == null || avatarUrl!.isEmpty
+              backgroundImage: hasAvatar ? NetworkImage(avatarUrl!) : null,
+              child: !hasAvatar
                   ? Text(
                       _initials(name),
                       style: const TextStyle(
@@ -264,7 +268,10 @@ class _ProfilePill extends StatelessWidget {
 }
 
 String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty);
   final letters = parts.take(2).map((part) => part[0].toUpperCase()).join();
   return letters.isEmpty ? 'U' : letters;
 }

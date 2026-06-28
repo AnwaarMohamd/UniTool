@@ -76,28 +76,33 @@ class ProfileRepository {
       throw Exception("User session missing.");
     }
 
-    final fileExt = imageFile.path.split('.').last;
+    final fileExt = imageFile.path.split('.').last.toLowerCase();
 
     final fileName =
         '${user.id}_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
 
-    final filePath = 'profile_pictures/$fileName';
+    final filePath = '${user.id}/$fileName';
 
     await _supabaseClient.storage
         .from('avatars')
         .upload(
           filePath,
           imageFile,
-          fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
+          fileOptions: FileOptions(
+            cacheControl: '3600',
+            upsert: true,
+            contentType: _contentTypeFor(fileExt),
+          ),
         );
 
     final publicUrl = _supabaseClient.storage
         .from('avatars')
         .getPublicUrl(filePath);
 
-    await _supabaseClient.auth.updateUser(
-      UserAttributes(data: {'avatar_url': publicUrl}),
-    );
+    await _supabaseClient
+        .from('profiles')
+        .update({'avatar_url': publicUrl})
+        .eq('id', user.id);
 
     return publicUrl;
   }
@@ -157,5 +162,11 @@ class ProfileRepository {
       return completedStatuses.contains(paymentStatus);
     }
     return completedStatuses.contains(status);
+  }
+
+  String _contentTypeFor(String fileExt) {
+    if (fileExt == 'png') return 'image/png';
+    if (fileExt == 'webp') return 'image/webp';
+    return 'image/jpeg';
   }
 }

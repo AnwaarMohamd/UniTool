@@ -100,7 +100,7 @@ class ProfileScreen extends StatelessWidget {
                                     name: profile.fullName,
                                     faculty: profile.faculty,
                                     university: profile.university,
-                                    avatarUrl: profileState.avatarUrl,
+                                    avatarUrl: profile.avatarUrl,
                                     onImageSelected: (imageFile) => context
                                         .read<ProfileCubit>()
                                         .updateProfileAvatar(imageFile),

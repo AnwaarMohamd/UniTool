@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:remixicon/remixicon.dart';
 import 'package:unitool_app/core/theme/app_color.dart';
 
 class AiAssistantFab extends StatefulWidget {
@@ -17,46 +16,15 @@ class AiAssistantFab extends StatefulWidget {
   State<AiAssistantFab> createState() => _AiAssistantFabState();
 }
 
-class _AiAssistantFabState extends State<AiAssistantFab>
-    with SingleTickerProviderStateMixin {
+class _AiAssistantFabState extends State<AiAssistantFab> {
   bool _isExpanded = false;
   Timer? _collapseTimer;
-  late AnimationController _floatAnimationController;
-  late Animation<double> _floatAnimation;
-  late AnimationController _pulseAnimationController;
-  late Animation<double> _pulseAnimation;
 
   @override
   void initState() {
     super.initState();
     _isExpanded = widget.initiallyExpanded;
-    
-    // Floating animation
-    _floatAnimationController = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    )..repeat(reverse: true);
-    
-    _floatAnimation = Tween<double>(begin: -8.0, end: 8.0).animate(
-      CurvedAnimation(
-        parent: _floatAnimationController,
-        curve: Curves.easeInOut,
-      ),
-    );
-    
-    // Pulse animation
-    _pulseAnimationController = AnimationController(
-      duration: const Duration(seconds: 3),
-      vsync: this,
-    )..repeat(reverse: true);
-    
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
-      CurvedAnimation(
-        parent: _pulseAnimationController,
-        curve: Curves.easeInOut,
-      ),
-    );
-    
+
     if (_isExpanded) {
       _startCollapseTimer();
     }
@@ -88,8 +56,6 @@ class _AiAssistantFabState extends State<AiAssistantFab>
   @override
   void dispose() {
     _collapseTimer?.cancel();
-    _floatAnimationController.dispose();
-    _pulseAnimationController.dispose();
     super.dispose();
   }
 
@@ -107,35 +73,13 @@ class _AiAssistantFabState extends State<AiAssistantFab>
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: AppColors.secondary.withOpacity(0.3),
+              color: AppColors.secondary.withValues(alpha: 0.3),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
           ],
         ),
         child: _isExpanded ? _buildExpandedContent() : _buildCollapsedContent(),
-      ),
-    );
-  }
-  
-  Widget _buildFloatingButton() {
-    return AnimatedBuilder(
-      animation: _floatAnimation,
-      builder: (context, child) {
-        return Transform.translate(
-          offset: Offset(0, _floatAnimation.value),
-          child: child,
-        );
-      },
-      child: AnimatedBuilder(
-        animation: _pulseAnimation,
-        builder: (context, child) {
-          return Transform.scale(
-            scale: _pulseAnimation.value,
-            child: child,
-          );
-        },
-        child: _buildCollapsedContent(),
       ),
     );
   }
@@ -146,7 +90,10 @@ class _AiAssistantFabState extends State<AiAssistantFab>
       height: 56,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.secondary, AppColors.secondary.withOpacity(0.8)],
+          colors: [
+            AppColors.secondary,
+            AppColors.secondary.withValues(alpha: 0.8),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -155,11 +102,7 @@ class _AiAssistantFabState extends State<AiAssistantFab>
       child: Stack(
         alignment: Alignment.center,
         children: [
-          const Icon(
-            Remix.chat_1_fill,
-            color: Colors.white,
-            size: 24,
-          ),
+          const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
           // Notification badge
           Positioned(
             right: 6,
@@ -193,14 +136,17 @@ class _AiAssistantFabState extends State<AiAssistantFab>
                 height: 32,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [AppColors.secondary, AppColors.secondary.withOpacity(0.8)],
+                    colors: [
+                      AppColors.secondary,
+                      AppColors.secondary.withValues(alpha: 0.8),
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Remix.chat_1_fill,
+                  Icons.auto_awesome,
                   color: Colors.white,
                   size: 18,
                 ),
@@ -219,10 +165,7 @@ class _AiAssistantFabState extends State<AiAssistantFab>
           const SizedBox(height: 8),
           Text(
             'How can I help you today?',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.grey,
-            ),
+            style: const TextStyle(fontSize: 12, color: AppColors.grey),
           ),
         ],
       ),

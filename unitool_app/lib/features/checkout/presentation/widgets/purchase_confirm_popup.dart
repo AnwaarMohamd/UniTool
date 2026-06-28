@@ -225,6 +225,8 @@ Widget _buildConfirmButton(
                     rentalId: result.transactionId,
                     conversationType: 'marketplace',
                     createPaymentWelcomeMessage: true,
+                    paymentItemName: tool.title,
+                    paymentTotal: totalPrice,
                   );
               debugPrint(
                 '[MessageOwner][purchase] getOrCreateConversationWith returned conversationId=$conversationId',

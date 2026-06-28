@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:unitool_app/features/share_hub/domain/entities/share_hub_request.dart';
 import 'package:unitool_app/features/share_hub/domain/entities/share_hub_offer.dart';
 import 'package:unitool_app/features/share_hub/domain/repositories/share_hub_repository.dart';
@@ -13,7 +16,46 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   /// Expose repository for external access (e.g. updating request status after payment)
   ShareHubRepository get repo => repository;
 
-  ShareHubCubit(this.repository) : super(const ShareHubState());
+  ShareHubCubit(this.repository) : super(const ShareHubState()) {
+    _watchShareHubRealtime();
+  }
+
+  StreamSubscription<List<Map<String, dynamic>>>? _requestsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _offersSubscription;
+  Timer? _requestRefreshDebounce;
+  Timer? _offerRefreshDebounce;
+
+  void _watchShareHubRealtime() {
+    final supabase = Supabase.instance.client;
+    _requestsSubscription = supabase
+        .from('campus_needs')
+        .stream(primaryKey: ['id'])
+        .listen((_) => _scheduleRequestRefresh());
+    _offersSubscription = supabase
+        .from('need_offers')
+        .stream(primaryKey: ['id'])
+        .listen((_) => _scheduleOfferRefresh());
+  }
+
+  void _scheduleRequestRefresh() {
+    _requestRefreshDebounce?.cancel();
+    _requestRefreshDebounce = Timer(
+      const Duration(milliseconds: 250),
+      _refreshVisibleRequests,
+    );
+  }
+
+  void _scheduleOfferRefresh() {
+    _offerRefreshDebounce?.cancel();
+    _offerRefreshDebounce = Timer(const Duration(milliseconds: 250), () async {
+      final selectedId = state.selectedRequest?.id;
+      if (selectedId != null) {
+        await loadOffers(selectedId);
+        await refreshRequest(selectedId);
+      }
+      await _refreshVisibleRequests();
+    });
+  }
 
   // ============================================
   // REQUEST OPERATIONS
@@ -608,6 +650,45 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     }
   }
 
+  Future<void> _refreshVisibleRequests() async {
+    if (isClosed) return;
+    try {
+      final requests = _mergeFreshRequests(
+        await repository.getRequests(
+          priority: state.selectedPriorityFilter,
+          status: state.selectedStatusFilter ?? RequestStatus.active,
+          category: state.selectedCategoryFilter,
+          limit: 20,
+          offset: 0,
+        ),
+      );
+
+      ShareHubRequest? selectedRequest;
+      final selectedId = state.selectedRequest?.id;
+      if (selectedId != null) {
+        try {
+          selectedRequest = _mergeFreshRequest(
+            await repository.getRequestById(selectedId),
+          );
+        } catch (_) {
+          selectedRequest = state.selectedRequest;
+        }
+      }
+
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          requests: requests,
+          availableCategories: _mergeCategoryOptions(requests),
+          selectedRequest: selectedRequest ?? _unset,
+          hasReachedMax: requests.length < 20,
+        ),
+      );
+    } catch (e) {
+      if (!isClosed) emit(state.copyWith(error: e.toString()));
+    }
+  }
+
   bool _requestMatchesFilters(ShareHubRequest request) {
     final category = state.selectedCategoryFilter;
 
@@ -777,5 +858,14 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     };
     categories.removeWhere((category) => category.trim().isEmpty);
     return categories.toList()..sort();
+  }
+
+  @override
+  Future<void> close() {
+    _requestRefreshDebounce?.cancel();
+    _offerRefreshDebounce?.cancel();
+    _requestsSubscription?.cancel();
+    _offersSubscription?.cancel();
+    return super.close();
   }
 }

@@ -480,21 +480,45 @@ class _HeaderAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: LinearGradient(colors: [AppColors.primary, AppColors.accent]),
       ),
-      child: CircleAvatar(
-        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-        backgroundImage: hasAvatarUrl
-            ? NetworkImage(normalizedAvatarUrl)
-            : null,
-        onBackgroundImageError: hasAvatarUrl ? (_, _) {} : null,
+      child: ClipOval(
         child: hasAvatarUrl
-            ? null
-            : Text(
-                _initials(title),
-                style: const TextStyle(
-                  color: AppColors.secondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                ),
+            ? Image.network(
+                normalizedAvatarUrl!,
+                width: 42,
+                height: 42,
+                fit: BoxFit.cover,
+
+                // ✅ أثناء التحميل
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    child: const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
+                },
+
+                // ✅ لو فشلت الصورة
+                errorBuilder: (_, __, ___) {
+                  return Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    child: Text(_initials(title)),
+                  );
+                },
+              )
+            // ✅ مفيش صورة أصلاً
+            : Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                child: Text(_initials(title)),
               ),
       ),
     );
