@@ -32,7 +32,10 @@ class MessagingRepository {
 
   Future<List<ConversationSummary>> getCachedConversations() async {
     final userId = currentUserId;
-    if (userId == null) return const [];
+    if (userId == null) {
+      _publishUnreadCountValue(0);
+      return const [];
+    }
 
     final memory = _memoryCache[userId];
     if (memory != null) {
@@ -42,10 +45,16 @@ class MessagingRepository {
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('$_cachePrefix$userId');
-    if (raw == null || raw.isEmpty) return const [];
+    if (raw == null || raw.isEmpty) {
+      _publishUnreadCountValue(0);
+      return const [];
+    }
 
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return const [];
+    if (decoded is! List) {
+      _publishUnreadCountValue(0);
+      return const [];
+    }
 
     final cached = decoded
         .whereType<Map>()
@@ -442,6 +451,7 @@ class MessagingRepository {
           .neq('sender_id', userId)
           .neq('status', 'read');
       await _refreshCachedConversation(conversationId, userId);
+      await refreshUnreadConversationCount();
     } catch (error) {
       debugPrint(
         '[Messaging] markConversationRead failed for $conversationId: $error',
@@ -485,7 +495,10 @@ class MessagingRepository {
 
   Future<List<ConversationSummary>> fetchConversations() async {
     final userId = currentUserId;
-    if (userId == null) return const [];
+    if (userId == null) {
+      _publishUnreadCountValue(0);
+      return const [];
+    }
 
     // Fetch conversations where current user is either user_1 or user_2
     final conversations = await _supabase
@@ -494,7 +507,10 @@ class MessagingRepository {
         .or('user_1_id.eq.$userId,user_2_id.eq.$userId')
         .order('updated_at', ascending: false);
 
-    if (conversations.isEmpty) return const [];
+    if (conversations.isEmpty) {
+      await _saveConversationCache(userId, const []);
+      return const [];
+    }
 
     final summaries = <ConversationSummary>[];
     for (final conv in conversations as List) {
@@ -506,6 +522,14 @@ class MessagingRepository {
 
     await _saveConversationCache(userId, summaries);
     return summaries;
+  }
+
+  Future<void> refreshUnreadConversationCount() async {
+    try {
+      await fetchConversations();
+    } catch (error) {
+      debugPrint('[Messaging] unread count refresh failed: $error');
+    }
   }
 
   Future<ConversationSummary?> fetchConversationSummary(

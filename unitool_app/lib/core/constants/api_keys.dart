@@ -1,3 +1,3 @@
 class ApiKeys {
-  static const String groqApiKey = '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';
+  static const String groqApiKey = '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';
 }

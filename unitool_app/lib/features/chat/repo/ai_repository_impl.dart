@@ -5,7 +5,7 @@ import 'package:unitool_app/features/chat/repo/ai_repository.dart';
 class AiRepositoryImpl implements AiRepository {
   AiRepositoryImpl() {
     OpenAI.apiKey = ApiKeys.groqApiKey;
-    OpenAI.baseUrl = "https://api.groq.com/openai/v1";
+    OpenAI.baseUrl = "https://api.groq.com/openai";
   }
 
   final List<OpenAIChatCompletionChoiceMessageModel> _chatHistory = [

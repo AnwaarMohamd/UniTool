@@ -23,6 +23,12 @@ class MainNavigationShell extends StatefulWidget {
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    MessagingRepository().refreshUnreadConversationCount();
+  }
+
   void _onTabTapped(int index) {
     setState(() => _currentIndex = index);
   }
