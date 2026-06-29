@@ -240,8 +240,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 widget.conversationId,
               ),
               builder: (context, snapshot) {
-                final productInfo =
-                    snapshot.data?.productChatInfo ?? widget.productInfo;
+                final productInfo = _bestProductInfo(
+                  widget.productInfo,
+                  snapshot.data?.productChatInfo,
+                );
                 if (productInfo != null) {
                   return Column(
                     children: [
@@ -266,6 +268,27 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
+  }
+
+  ProductChatInfo? _bestProductInfo(
+    ProductChatInfo? routeInfo,
+    ProductChatInfo? fetchedInfo,
+  ) {
+    if (routeInfo == null) return fetchedInfo;
+    if (fetchedInfo == null) return routeInfo;
+
+    final routeHasImage =
+        routeInfo.productImage != null && routeInfo.productImage!.isNotEmpty;
+    final fetchedHasImage =
+        fetchedInfo.productImage != null && fetchedInfo.productImage!.isNotEmpty;
+    final routeHasPrice = routeInfo.productPrice > 0;
+    final fetchedHasPrice = fetchedInfo.productPrice > 0;
+
+    if ((routeHasImage && !fetchedHasImage) ||
+        (routeHasPrice && !fetchedHasPrice)) {
+      return routeInfo;
+    }
+    return fetchedInfo;
   }
 
   Widget _buildMessageList(String? currentUserId) {

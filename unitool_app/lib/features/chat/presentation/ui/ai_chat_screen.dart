@@ -57,7 +57,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to Share Hub';
+        return 'Go to ShareComunity';
       case MessageAction.searchTools:
         return 'Search Tools';
       case MessageAction.suggestRequestTitle:
@@ -78,7 +78,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to Share Hub';
+        return 'Go to ShareComunity';
       case MessageAction.searchTools:
         return 'Search';
       case MessageAction.suggestRequestTitle:
@@ -691,7 +691,7 @@ class _ChatBubble extends StatelessWidget {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to Share Hub';
+        return 'Go to ShareComunity';
       case MessageAction.searchTools:
         return 'Search Tools';
       case MessageAction.suggestRequestTitle:

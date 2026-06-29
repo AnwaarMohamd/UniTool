@@ -24,6 +24,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   StreamSubscription<List<Map<String, dynamic>>>? _offersSubscription;
   Timer? _requestRefreshDebounce;
   Timer? _offerRefreshDebounce;
+  final Set<String> _locallyRejectedOfferIds = {};
 
   void _watchShareHubRealtime() {
     final supabase = Supabase.instance.client;
@@ -252,7 +253,9 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     try {
       emit(state.copyWith(isLoadingOffers: true, error: null));
 
-      final offers = await repository.getOffers(requestId);
+      final offers = (await repository.getOffers(requestId))
+          .where((offer) => !_locallyRejectedOfferIds.contains(offer.id))
+          .toList(growable: false);
 
       emit(
         _syncOfferCountFromOffers(
@@ -348,16 +351,45 @@ class ShareHubCubit extends Cubit<ShareHubState> {
 
   Future<void> updateOfferStatus(String offerId, OfferStatus status) async {
     try {
+      String? needId;
+      final originalOffers = state.offers;
+
+      if (status == OfferStatus.rejected) {
+        ShareHubOffer? rejectedOffer;
+        for (final offer in originalOffers) {
+          if (offer.id == offerId) {
+            rejectedOffer = offer;
+            break;
+          }
+        }
+        needId = rejectedOffer?.needId;
+        _locallyRejectedOfferIds.add(offerId);
+        emit(
+          state.copyWith(
+            offers: originalOffers
+                .where((offer) => offer.id != offerId)
+                .toList(growable: false),
+          ),
+        );
+      }
+
       await repository.updateOfferStatus(offerId, status);
 
-      String? needId;
-      final updatedOffers = state.offers.map((offer) {
-        if (offer.id == offerId) {
-          needId = offer.needId;
-          return offer.copyWith(status: status);
-        }
-        return offer;
-      }).toList();
+      if (status == OfferStatus.rejected) {
+        if (needId != null) await refreshRequest(needId);
+        return;
+      }
+
+      final updatedOffers = state.offers
+          .map((offer) {
+            if (offer.id == offerId) {
+              needId = offer.needId;
+              return offer.copyWith(status: status);
+            }
+            return offer;
+          })
+          .where((offer) => offer.status != OfferStatus.rejected)
+          .toList();
 
       emit(state.copyWith(offers: updatedOffers));
       if (needId != null) {
@@ -365,6 +397,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
       }
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
+      rethrow;
     }
   }
 
@@ -382,6 +415,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
       emit(state.copyWith(offers: updatedOffers));
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
+      rethrow;
     }
   }
 
@@ -405,6 +439,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
       await loadOffers(needId);
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
+      rethrow;
     }
   }
 

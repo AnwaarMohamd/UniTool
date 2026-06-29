@@ -49,7 +49,7 @@ enum RequestStatus {
       case RequestStatus.active:
         return 'active';
       case RequestStatus.accepted:
-        return 'accepted';
+        return 'completed';
       case RequestStatus.completed:
         return 'completed';
     }
@@ -121,18 +121,18 @@ class ShareHubRequest extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        userId,
-        userName,
-        userUniversity,
-        description,
-        priority,
-        category,
-        likesCount,
-        offersCount,
-        status,
-        acceptedOfferId,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    userId,
+    userName,
+    userUniversity,
+    description,
+    priority,
+    category,
+    likesCount,
+    offersCount,
+    status,
+    acceptedOfferId,
+    createdAt,
+    updatedAt,
+  ];
 }

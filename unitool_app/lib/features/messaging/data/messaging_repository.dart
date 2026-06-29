@@ -369,7 +369,7 @@ class MessagingRepository {
         .from('messages')
         .select('id')
         .eq('conversation_id', conversationId)
-        .eq('content', paymentWelcomeMessage)
+        .ilike('content', '%$_paymentWelcomeMessageTail')
         .limit(1)
         .maybeSingle();
 
@@ -626,16 +626,15 @@ class MessagingRepository {
     final convType = conv['type']?.toString() ?? 'marketplace';
 
     if (convType == 'share_hub') {
-      // Share Hub conversation - fetch from campus_needs
       final needId = conv['need_id']?.toString();
       if (needId != null) {
-        productInfo = await _fetchNeedInfo(needId);
+        productInfo = await _fetchShareHubProductInfo(conversationId, needId);
       }
     } else {
       // Marketplace conversation - fetch from rentals/items
       final needOffer = await _supabase
           .from('need_offers')
-          .select('rental_id, offer_type, price')
+          .select('rental_id, offer_type, price, message, image_url')
           .eq('conversation_id', conversationId)
           .maybeSingle();
 
@@ -643,6 +642,8 @@ class MessagingRepository {
         final rentalId = needOffer['rental_id']?.toString();
         if (rentalId != null) {
           productInfo = await _fetchRentalInfo(rentalId, needOffer);
+        } else {
+          productInfo = _productInfoFromNeedOffer(needOffer);
         }
       }
     }
@@ -685,6 +686,58 @@ class MessagingRepository {
       }
       return null;
     }
+  }
+
+  Future<ProductChatInfo?> _fetchShareHubProductInfo(
+    String conversationId,
+    String needId,
+  ) async {
+    try {
+      final offers = await _supabase
+          .from('need_offers')
+          .select('message, price, image_url, offer_type')
+          .eq('conversation_id', conversationId)
+          .limit(1);
+
+      var offer = (offers as List).isNotEmpty
+          ? Map<String, dynamic>.from(offers.first as Map)
+          : null;
+
+      if (offer == null) {
+        final needOffers = await _supabase
+            .from('need_offers')
+            .select('message, price, image_url, offer_type, status')
+            .eq('need_id', needId)
+            .inFilter('status', ['accepted', 'pending'])
+            .order('updated_at', ascending: false)
+            .limit(1);
+        offer = (needOffers as List).isNotEmpty
+            ? Map<String, dynamic>.from(needOffers.first as Map)
+            : null;
+      }
+
+      if (offer != null) {
+        return _productInfoFromNeedOffer(offer);
+      }
+
+      return _fetchNeedInfo(needId);
+    } on PostgrestException catch (e) {
+      if (e.code != '42P01' && !e.message.contains('does not exist')) {
+        rethrow;
+      }
+      return _fetchNeedInfo(needId);
+    }
+  }
+
+  ProductChatInfo _productInfoFromNeedOffer(Map<String, dynamic> offer) {
+    return ProductChatInfo(
+      productName: offer['message']?.toString() ?? 'ShareComunity offer',
+      productPrice: (offer['price'] is num)
+          ? (offer['price'] as num).toDouble()
+          : double.tryParse(offer['price']?.toString() ?? '') ?? 0.0,
+      productImage: offer['image_url']?.toString(),
+      offerType: offer['offer_type']?.toString(),
+    );
   }
 
   Future<ProductChatInfo?> _fetchRentalInfo(

@@ -59,7 +59,7 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
             ),
             const SizedBox(width: 12),
             const Text(
-              'Share Hub',
+              'ShareComunity',
               style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
             ),
           ],

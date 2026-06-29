@@ -53,7 +53,7 @@ class ShareHubBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      "Share Hub",
+                      "ShareComunity",
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,

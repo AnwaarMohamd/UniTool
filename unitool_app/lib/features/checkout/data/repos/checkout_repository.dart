@@ -191,92 +191,22 @@ class CheckoutRepository {
     try {
       final offerResponse = await _supabaseClient
           .from('need_offers')
-          .select('product_name')
+          .select('message')
           .eq('id', offerId)
           .single();
       productName =
-          offerResponse['product_name'] as String? ?? 'Unknown product';
+          offerResponse['message'] as String? ?? 'ShareComunity offer';
     } catch (e) {
-      productName = 'Unknown product';
+      productName = 'ShareComunity offer';
     }
 
-    String transactionId;
+    final transactionId = offerId;
 
-    if (offerType == OfferType.sale) {
-      // For ShareHub sales, the `purchases` table references items(id) via FK,
-      // but campus_need_offers.id is NOT an items.id — so we skip that insert.
-      // Instead, we use the offerId as the transaction reference and mark the
-      // offer as accepted.
-      transactionId = offerId;
-
-      // ✅ Mark the campus_need_offer as accepted so the app shows the right state
-      try {
-        await _supabaseClient
-            .from('need_offers')
-            .update({'status': 'accepted'})
-            .eq('id', offerId);
-        await _supabaseClient
-            .from('need_offers')
-            .update({'status': 'rejected'})
-            .eq('need_id', needId)
-            .neq('id', offerId);
-        await _supabaseClient
-            .from('campus_needs')
-            .update({'status': 'completed', 'accepted_offer_id': offerId})
-            .eq('id', needId);
-      } on PostgrestException catch (e) {
-        // Non-fatal: log the error but don't crash — payment already succeeded
-        assert(() {
-          // ignore: avoid_print
-          print(
-            '[ShareHub Sale] offer status update failed (${e.code}): ${e.message}',
-          );
-          return true;
-        }());
-      }
-    } else {
-      transactionId = 'rental_${DateTime.now().millisecondsSinceEpoch}';
-
-      try {
-        final rentalData = {
-          'item_id': needId,
-          'renter_id': user.id,
-          'owner_id': sellerId,
-          'borrower_id': user.id,
-          'lender_id': sellerId,
-          'start_date': DateTime.now().toIso8601String().split('T').first,
-          'end_date': DateTime.now()
-              .add(const Duration(days: 7))
-              .toIso8601String()
-              .split('T')
-              .first,
-          'price': amount,
-          'total_price': amount,
-          'status': 'active',
-        };
-
-        final rental = await _supabaseClient
-            .from('rentals')
-            .insert(rentalData)
-            .select('id')
-            .single();
-
-        transactionId = rental['id'].toString();
-      } on PostgrestException catch (e) {
-        assert(() {
-          // ignore: avoid_print
-          print(
-            '[ShareHub Rental] rentals insert failed (${e.code}): ${e.message}',
-          );
-          return true;
-        }());
-        if (e.code != '42P01' && !e.message.contains('does not exist')) {
-          rethrow;
-        }
-      }
-
-      await _completeShareHubNeed(needId: needId, offerId: offerId);
-    }
+    await _supabaseClient
+        .from('need_offers')
+        .update({'payment_status': 'paid'})
+        .eq('id', offerId)
+        .eq('need_id', needId);
 
     // Create conversation
     String conversationId;
@@ -332,19 +262,54 @@ class CheckoutRepository {
     required String needId,
     required String offerId,
   }) async {
-    await _supabaseClient
+    final pendingOffer = await _supabaseClient
+        .from('need_offers')
+        .select('id')
+        .eq('need_id', needId)
+        .eq('id', offerId)
+        .eq('status', 'pending')
+        .maybeSingle();
+
+    if (pendingOffer == null) {
+      throw Exception('This offer is no longer pending.');
+    }
+
+    final completedNeed = await _supabaseClient
+        .from('campus_needs')
+        .update({'status': 'completed'})
+        .eq('id', needId)
+        .eq('status', 'active')
+        .select('id')
+        .maybeSingle();
+
+    if (completedNeed == null) {
+      throw Exception('This need has already been completed.');
+    }
+
+    final acceptedOffer = await _supabaseClient
         .from('need_offers')
         .update({'status': 'accepted'})
-        .eq('id', offerId);
+        .eq('id', offerId)
+        .eq('need_id', needId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+
+    if (acceptedOffer == null) {
+      await _supabaseClient
+          .from('campus_needs')
+          .update({'status': 'active'})
+          .eq('id', needId)
+          .eq('status', 'completed');
+      throw Exception('This offer is no longer pending.');
+    }
+
     await _supabaseClient
         .from('need_offers')
         .update({'status': 'rejected'})
         .eq('need_id', needId)
-        .neq('id', offerId);
-    await _supabaseClient
-        .from('campus_needs')
-        .update({'status': 'completed', 'accepted_offer_id': offerId})
-        .eq('id', needId);
+        .neq('id', offerId)
+        .eq('status', 'pending');
   }
 }
 

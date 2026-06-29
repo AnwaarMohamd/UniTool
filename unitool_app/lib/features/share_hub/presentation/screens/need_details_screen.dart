@@ -407,7 +407,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
 
   Future<void> _shareNeed(ShareHubRequest request) async {
     final box = context.findRenderObject() as RenderBox?;
-    final title = 'ShareHub need: ${request.category}';
+    final title = 'ShareComunity need: ${request.category}';
     final details = [
       title,
       if (request.description.trim().isNotEmpty) request.description.trim(),
@@ -494,7 +494,13 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
             slivers: [
               _buildSliverAppBar(request),
               SliverToBoxAdapter(
-                child: _buildNeedContent(request, isOwner, isAccepted, isLiked),
+                child: _buildNeedContent(
+                  request,
+                  isOwner,
+                  isAccepted,
+                  isLiked,
+                  hasSubmittedOffer,
+                ),
               ),
               SliverToBoxAdapter(child: _buildDividerWithLabel('OFFERS')),
               if (state.isLoadingOffers)
@@ -509,13 +515,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
               else
                 ..._buildOffersSlivers(offers, isOwner, isAccepted),
               if (isCompleted)
-                SliverToBoxAdapter(child: _buildCompletedButton())
-              else if (!isOwner)
-                SliverToBoxAdapter(
-                  child: _buildMakeOfferButton(
-                    hasSubmittedOffer: hasSubmittedOffer,
-                  ),
-                ),
+                SliverToBoxAdapter(child: _buildCompletedButton()),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
             ],
           );
@@ -615,6 +615,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     bool isOwner,
     bool isAccepted,
     bool isLiked,
+    bool hasSubmittedOffer,
   ) {
     return FadeInUp(
       duration: const Duration(milliseconds: 300),
@@ -758,6 +759,11 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
                 ),
               ],
             ),
+            if (!isOwner && !isAccepted)
+              _buildMakeOfferButton(
+                hasSubmittedOffer: hasSubmittedOffer,
+                padding: const EdgeInsets.only(top: 16),
+              ),
             const SizedBox(height: 16),
 
             // ===== Details Card =====
@@ -1232,13 +1238,16 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
     );
   }
 
-  Widget _buildMakeOfferButton({required bool hasSubmittedOffer}) {
+  Widget _buildMakeOfferButton({
+    required bool hasSubmittedOffer,
+    EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(16, 16, 16, 0),
+  }) {
     final isDisabled = hasSubmittedOffer;
 
     return FadeInUp(
       duration: const Duration(milliseconds: 500),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        padding: padding,
         child: AnimatedBuilder(
           animation: _pulseAnimation,
           builder: (context, child) {

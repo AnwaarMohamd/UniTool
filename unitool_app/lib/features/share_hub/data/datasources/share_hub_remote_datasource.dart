@@ -78,7 +78,6 @@ class ShareHubRemoteDataSource {
           likesCount: json['likes_count'] ?? 0,
           offersCount: json['offers_count'] ?? 0,
           status: requestStatus,
-          acceptedOfferId: json['accepted_offer_id']?.toString(),
           createdAt: DateTime.parse(
             json['created_at']?.toString() ?? DateTime.now().toIso8601String(),
           ),
@@ -121,7 +120,6 @@ class ShareHubRemoteDataSource {
         likesCount: response['likes_count'] ?? 0,
         offersCount: response['offers_count'] ?? 0,
         status: _parseRequestStatus(response['status'] as String? ?? 'open'),
-        acceptedOfferId: response['accepted_offer_id'] as String?,
         createdAt: DateTime.parse(response['created_at'] as String),
         updatedAt: DateTime.parse(response['updated_at'] as String),
       );
@@ -188,7 +186,6 @@ class ShareHubRemoteDataSource {
         likesCount: response['likes_count'] ?? 0,
         offersCount: response['offers_count'] ?? 0,
         status: _parseRequestStatus(response['status'] as String? ?? 'open'),
-        acceptedOfferId: response['accepted_offer_id'] as String?,
         createdAt: DateTime.parse(response['created_at'] as String),
         updatedAt: DateTime.parse(response['updated_at'] as String),
       );
@@ -338,6 +335,7 @@ class ShareHubRemoteDataSource {
           .from('need_offers')
           .select(_needOfferSelect)
           .eq('need_id', requestId)
+          .neq('status', OfferStatus.rejected.toJson)
           .order('created_at', ascending: false);
 
       return response.map(_mapNeedOffer).toList();
@@ -438,24 +436,42 @@ class ShareHubRemoteDataSource {
 
   Future<void> acceptOffer(String needId, String offerId) async {
     try {
-      // Complete the need as soon as an offer is accepted.
+      final offer = await supabase
+          .from('need_offers')
+          .select('id, status')
+          .eq('need_id', needId)
+          .eq('id', offerId)
+          .maybeSingle();
+
+      if (offer == null) {
+        throw Exception('This offer was not found.');
+      }
+
+      final currentOfferStatus = offer['status']?.toString().toLowerCase();
+      if (currentOfferStatus == OfferStatus.accepted.toJson) {
+        return;
+      }
+      if (currentOfferStatus != OfferStatus.pending.toJson) {
+        throw Exception('This offer is no longer pending.');
+      }
+
       await supabase
           .from('campus_needs')
-          .update({
-            'status': RequestStatus.completed.toJson,
-            'accepted_offer_id': offerId,
-          })
+          .update({'status': RequestStatus.completed.toJson})
           .eq('id', needId);
 
-      // Update accepted offer status
-      await updateOfferStatus(offerId, OfferStatus.accepted);
+      await supabase
+          .from('need_offers')
+          .update({'status': OfferStatus.accepted.toJson})
+          .eq('id', offerId)
+          .eq('need_id', needId);
 
-      // Reject all other offers for this need
       await supabase
           .from('need_offers')
           .update({'status': OfferStatus.rejected.toJson})
           .eq('need_id', needId)
-          .neq('id', offerId);
+          .neq('id', offerId)
+          .eq('status', OfferStatus.pending.toJson);
     } catch (e) {
       throw Exception('Failed to accept offer: $e');
     }
@@ -533,7 +549,6 @@ class ShareHubRemoteDataSource {
           likesCount: need['likes_count'] ?? 0,
           offersCount: need['offers_count'] ?? 0,
           status: _parseRequestStatus(need['status'] as String? ?? 'open'),
-          acceptedOfferId: need['accepted_offer_id'] as String?,
           createdAt: DateTime.parse(need['created_at'] as String),
           updatedAt: DateTime.parse(need['updated_at'] as String),
         );
@@ -636,7 +651,6 @@ class ShareHubRemoteDataSource {
           likesCount: json['likes_count'] ?? 0,
           offersCount: json['offers_count'] ?? 0,
           status: _parseRequestStatus(json['status'] as String? ?? 'open'),
-          acceptedOfferId: json['accepted_offer_id'] as String?,
           createdAt: DateTime.parse(json['created_at'] as String),
           updatedAt: DateTime.parse(json['updated_at'] as String),
         );
@@ -656,6 +670,7 @@ class ShareHubRemoteDataSource {
           .from('need_offers')
           .select(_needOfferSelect)
           .eq('user_id', _currentUserId!)
+          .neq('status', OfferStatus.rejected.toJson)
           .order('created_at', ascending: false);
 
       return response.map(_mapNeedOffer).toList();
@@ -768,7 +783,7 @@ class ShareHubRemoteDataSource {
         case 'active':
           return RequestStatus.active;
         case 'accepted':
-          return RequestStatus.accepted;
+          return RequestStatus.completed;
         case 'completed':
           return RequestStatus.completed;
         default:
@@ -799,7 +814,7 @@ class ShareHubRemoteDataSource {
       case 'active':
         return RequestStatus.active;
       case 'accepted':
-        return RequestStatus.accepted;
+        return RequestStatus.completed;
       case 'completed':
         return RequestStatus.completed;
       default:

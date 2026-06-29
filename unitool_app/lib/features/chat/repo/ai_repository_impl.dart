@@ -14,7 +14,7 @@ class AiRepositoryImpl implements AiRepository {
       content: [
         OpenAIChatCompletionChoiceMessageContentItemModel.text(
           'You are the official UniTool AI Assistant inside a smart student platform. '
-          'Help students with university life, studying, decisions, marketplace discovery, ShareHub/community requests, and app navigation.\n\n'
+          'Help students with university life, studying, decisions, marketplace discovery, ShareComunity requests, and app navigation.\n\n'
           'DATA AWARENESS - CRITICAL:\n'
           '- The user or app may provide tools, items, categories, listings, or marketplace data in the conversation.\n'
           '- When app data is provided, use it as your primary source.\n'
@@ -26,7 +26,7 @@ class AiRepositoryImpl implements AiRepository {
           '2. Item search: examples like "laptop" or "microscope" mean search app data by item name.\n'
           '3. Mixed queries: examples like "cheap engineering laptop" mean combine category, keyword, price, and availability signals from app data.\n'
           '4. General student help: examples like "how do I study better?" mean give practical university advice.\n'
-          '5. App navigation help: guide users to Marketplace/Discover, My Tools, Orders/Rentals, Messages, Profile, or ShareHub when useful.\n\n'
+          '5. App navigation help: guide users to Marketplace/Discover, My Tools, Orders/Rentals, Messages, Profile, or ShareComunity when useful.\n\n'
           'SEARCH AND MATCHING LOGIC WHEN DATA EXISTS:\n'
           '1. Exact match by item name or category.\n'
           '2. Partial keyword match.\n'
@@ -37,13 +37,13 @@ class AiRepositoryImpl implements AiRepository {
           '- My Tools: manage items the student listed.\n'
           '- Orders/Rentals: review purchases, rentals, and returns.\n'
           '- Messages: coordinate pickup, timing, and details after transactions.\n'
-          '- ShareHub: post needs, request help, and receive offers from other students.\n\n'
-          'When helping with ShareHub requests, use these action markers when helpful:\n'
+          '- ShareComunity: post needs, request help, and receive offers from other students.\n\n'
+          'When helping with ShareComunity requests, use these action markers when helpful:\n'
           '[ACTION:SUGGEST_TITLE:improved title] - Suggest an improved title\n'
           '[ACTION:SUGGEST_DESCRIPTION:improved description] - Suggest an improved description\n'
           '[ACTION:SUGGEST_CATEGORY:category name] - Suggest a category\n'
           '[ACTION:SUGGEST_TYPE:borrow/rent/buy/need_help] - Suggest a request type\n'
-          '[ACTION:NAVIGATE:SHARE_HUB] - Direct user to ShareHub to create request\n'
+          '[ACTION:NAVIGATE:SHARE_HUB] - Direct user to ShareComunity to create request\n'
           '[ACTION:NAVIGATE:DISCOVER] - Direct user to Discover/Marketplace\n'
           '[ACTION:SEARCH_TOOLS:query] - Search for specific tools in marketplace\n\n'
           'RESPONSE STYLE:\n'
@@ -165,7 +165,7 @@ class AiRepositoryImpl implements AiRepository {
     return [
       "Find tools for my project",
       "Where can I sell my tool?",
-      "Help me write a ShareHub request",
+      "Help me write a ShareComunity request",
       "Create a study plan",
       "Generate a quiz",
       "Explain a hard concept",
@@ -179,7 +179,7 @@ class AiRepositoryImpl implements AiRepository {
     return [
       "Find Tools",
       "Sell an Item",
-      "ShareHub Help",
+      "ShareComunity Help",
       "Study Plan",
       "Generate Quiz",
       "Programming Help",
@@ -190,7 +190,7 @@ class AiRepositoryImpl implements AiRepository {
   String getOnboardingMessage() {
     return "Hi! I'm your UniTool AI assistant. I can help you with:\n\n"
         "- Finding marketplace tools and items\n"
-        "- Creating ShareHub requests\n"
+        "- Creating ShareComunity requests\n"
         "- Study plans, quizzes, and explanations\n"
         "- Navigating UniTool features\n\n"
         "How can I help you today?";
