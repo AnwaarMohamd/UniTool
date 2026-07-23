@@ -14,7 +14,11 @@ import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../data/repos/checkout_repository.dart';
 import '../screens/stripe_checkout_screen.dart';
 
-void showPurchaseConfirmPopup(BuildContext context, ToolModel tool) {
+void showPurchaseConfirmPopup(
+  BuildContext context,
+  ToolModel tool, {
+  VoidCallback? onTransactionComplete,
+}) {
   final totalPrice = tool.price;
   showDialog(
     context: context,
@@ -37,7 +41,13 @@ void showPurchaseConfirmPopup(BuildContext context, ToolModel tool) {
                 const SizedBox(height: 18),
                 _buildSummaryBox(totalPrice),
                 const SizedBox(height: 20),
-                _buildConfirmButton(context, dialogContext, tool, totalPrice),
+                _buildConfirmButton(
+                  context,
+                  dialogContext,
+                  tool,
+                  totalPrice,
+                  onTransactionComplete,
+                ),
               ],
             ),
           ),
@@ -185,6 +195,7 @@ Widget _buildConfirmButton(
   BuildContext dialogContext,
   ToolModel tool,
   double totalPrice,
+  VoidCallback? onTransactionComplete,
 ) {
   return SizedBox(
     width: double.infinity,
@@ -201,6 +212,7 @@ Widget _buildConfirmButton(
           ),
         );
         if (result == null) return;
+        onTransactionComplete?.call();
         _refreshMarketplaceAfterTransaction();
         if (!dialogContext.mounted) return;
         Navigator.pop(dialogContext);

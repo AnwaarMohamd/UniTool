@@ -180,9 +180,17 @@ class ShareHubRepositoryImpl implements ShareHubRepository {
   }
 
   @override
-  Future<void> updateOfferStatus(String offerId, OfferStatus status) async {
+  Future<void> updateOfferStatus(
+    String offerId,
+    OfferStatus status, {
+    String? rejectionReason,
+  }) async {
     try {
-      await remoteDataSource.updateOfferStatus(offerId, status);
+      await remoteDataSource.updateOfferStatus(
+        offerId,
+        status,
+        rejectionReason: rejectionReason,
+      );
     } catch (e) {
       throw Exception('Repository: Failed to update offer status - $e');
     }

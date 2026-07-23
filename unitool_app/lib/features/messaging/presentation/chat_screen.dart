@@ -89,7 +89,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendAttachment(File file, String attachmentType) async {
-    if (_isSending || !_isConversationUnlocked || !_attachmentsSupported)
+    if (_isSending || !_isConversationUnlocked)
       return; // Check paymentSuccessful
     setState(() => _isSending = true);
     try {
@@ -260,9 +260,7 @@ class _ChatScreenState extends State<ChatScreen> {
             controller: _messageController,
             isSending: _isSending,
             onSend: _send,
-            onAttachmentPressed: _attachmentsSupported
-                ? _showAttachmentOptions
-                : null,
+            onAttachmentPressed: _showAttachmentOptions,
             isLocked: !_isConversationUnlocked,
           ),
         ],

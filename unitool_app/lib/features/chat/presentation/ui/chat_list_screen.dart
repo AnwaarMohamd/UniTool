@@ -15,15 +15,23 @@ class ChatListScreen extends StatefulWidget {
 
 class _ChatListScreenState extends State<ChatListScreen> {
   final _repository = MessagingRepository();
+  final _searchController = TextEditingController();
   List<ConversationSummary> _cachedConversations = const [];
   final Set<String> _locallyReadConversationIds = {};
   bool _hasLoadedCachedConversations = false;
   int _refreshKey = 0;
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _loadCachedConversations();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCachedConversations() async {
@@ -58,6 +66,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
           final conversations = _displayedConversations(
             snapshot.data ?? const [],
           );
+          final filteredConversations = _filteredConversations(conversations);
+          final isSearching = _searchQuery.trim().isNotEmpty;
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -65,7 +75,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                _InboxHeader(conversations: conversations),
+                _InboxHeader(
+                  conversations: conversations,
+                  controller: _searchController,
+                  onSearchChanged: (value) =>
+                      setState(() => _searchQuery = value),
+                ),
                 if (isLoading)
                   const SliverFillRemaining(
                     hasScrollBody: false,
@@ -81,24 +96,29 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           'Could not load messages. Pull down to try again.',
                     ),
                   )
-                else if (conversations.isEmpty)
-                  const SliverFillRemaining(
+                else if (filteredConversations.isEmpty)
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: _InboxState(
-                      icon: Remix.chat_smile_2_line,
-                      title: 'No conversations yet',
-                      message:
-                          'Chats appear after a completed rental or purchase.',
+                      icon: isSearching
+                          ? Remix.search_eye_line
+                          : Remix.chat_smile_2_line,
+                      title: isSearching
+                          ? 'No matching conversations'
+                          : 'No conversations yet',
+                      message: isSearching
+                          ? 'Try another student name or message.'
+                          : 'Chats appear after a completed rental or purchase.',
                     ),
                   )
                 else
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
                     sliver: SliverList.separated(
-                      itemCount: conversations.length,
+                      itemCount: filteredConversations.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final conversation = conversations[index];
+                        final conversation = filteredConversations[index];
                         return _ConversationTile(
                           conversation: conversation,
                           onTap: () async {
@@ -142,6 +162,17 @@ class _ChatListScreenState extends State<ChatListScreen> {
         .toList(growable: false);
   }
 
+  List<ConversationSummary> _filteredConversations(
+    List<ConversationSummary> conversations,
+  ) {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return conversations;
+    return conversations.where((conversation) {
+      return conversation.participantName.toLowerCase().contains(query) ||
+          conversation.lastMessage.toLowerCase().contains(query);
+    }).toList(growable: false);
+  }
+
   void _markConversationReadLocally(ConversationSummary conversation) {
     setState(() {
       _locallyReadConversationIds.add(conversation.id);
@@ -161,9 +192,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
 }
 
 class _InboxHeader extends StatelessWidget {
-  const _InboxHeader({required this.conversations});
+  const _InboxHeader({
+    required this.conversations,
+    required this.controller,
+    required this.onSearchChanged,
+  });
 
   final List<ConversationSummary> conversations;
+  final TextEditingController controller;
+  final ValueChanged<String> onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -269,13 +306,40 @@ class _InboxHeader extends StatelessWidget {
                     children: [
                       Icon(Remix.search_line, color: Colors.grey.shade500),
                       const SizedBox(width: 10),
-                      Text(
-                        'Search conversations',
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontWeight: FontWeight.w500,
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          onChanged: onSearchChanged,
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: 'Search conversations',
+                            hintStyle: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
+                          style: const TextStyle(
+                            color: AppColors.text,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
+                      if (controller.text.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Clear search',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            controller.clear();
+                            onSearchChanged('');
+                          },
+                          icon: Icon(
+                            Remix.close_circle_line,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
                     ],
                   ),
                 ),

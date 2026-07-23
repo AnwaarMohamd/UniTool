@@ -17,7 +17,7 @@ class ShareHubBanner extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(24),
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: LinearGradient(
@@ -29,7 +29,7 @@ class ShareHubBanner extends StatelessWidget {
               BoxShadow(
                 color: AppColors.primary.withOpacity(0.3),
                 blurRadius: 16,
-                offset: const Offset(0, 8),
+                offset: const Offset(0, 10),
               ),
             ],
           ),
@@ -53,18 +53,19 @@ class ShareHubBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      "ShareComunity",
+                      "UniShare",
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        color: Color.fromARGB(255, 244, 241, 241),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 20,
+                        fontFamily: "Poppins",
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    // const SizedBox(height: 4),
                     Text(
-                      "Request help from $faculty students",
-                      style: const TextStyle(
-                        color: Colors.white,
+                      "Request your need from $faculty Community",
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -72,31 +73,25 @@ class ShareHubBanner extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Text(
-                      "Browse",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(width: 4),
-                    Icon(
-                      Icons.arrow_forward,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                  ],
-                ),
-              ),
+              // Container(
+              //   padding: const EdgeInsets.symmetric(
+              //     horizontal: 12,
+              //     vertical: 6,
+              //   ),
+              //   decoration: BoxDecoration(
+              //     color: Colors.white.withValues(alpha: 0.2),
+              //     borderRadius: BorderRadius.circular(12),
+              //   ),
+              //   child: const Row(
+              //     children: [
+              //       Icon(
+              //               Icons.touch_app_rounded,
+              //               size: 19,
+              //               color: Colors.white,
+              //             ),
+              //     ],
+              //   ),
+              // ),
             ],
           ),
         ),

@@ -97,9 +97,10 @@ class _AiChatPageState extends State<AiChatPage> {
             child: const Text(
               'UniTool Assistant',
               style: TextStyle(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: Colors.white,
                 fontSize: 18,
+                letterSpacing: 0,
               ),
             ),
           ),
@@ -121,7 +122,7 @@ class _AiChatPageState extends State<AiChatPage> {
             "Hello! I'm your academic assistant.",
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: AppColors.text,
             ),
           ),

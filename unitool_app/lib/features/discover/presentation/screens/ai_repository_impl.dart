@@ -14,12 +14,12 @@ class AiRepositoryImpl implements AiRepository {
       content: [
         OpenAIChatCompletionChoiceMessageContentItemModel.text(
           'You are the official UniTool AI Assistant. '
-          'Help students with university life, studying, marketplace discovery, ShareComunity requests, and app navigation.\n\n'
+          'Help students with university life, studying, marketplace discovery, UniShare requests, and app navigation.\n\n'
           'When app data is provided, use it as your primary source. Do not invent marketplace items, prices, categories, owners, or availability. '
           'When no app data is provided, answer normally using your knowledge, but do not claim a specific item exists in UniTool. '
           'For marketplace searches, match exact names/categories first, then partial keywords, then closest alternatives. '
           'If no matching marketplace data is available, say: "I couldn\'t find matching items in the marketplace right now, but you can try similar keywords."\n\n'
-          'Guide users to Discover/Marketplace for browsing, My Tools for selling/managing listings, Orders/Rentals for transactions, Messages for coordination, and ShareComunity for requests and offers. '
+          'Guide users to Discover/Marketplace for browsing, My Tools for selling/managing listings, Orders/Rentals for transactions, Messages for coordination, and UniShare for requests and offers. '
           'Keep answers friendly, smart, clear, and concise.',
         ),
       ],
@@ -67,7 +67,7 @@ class AiRepositoryImpl implements AiRepository {
     return [
       "Find tools for my project",
       "Where can I sell my tool?",
-      "Help me write a ShareComunity request",
+      "Help me write a UniShare request",
       "Create a study plan",
       "How do I use UniTool?",
     ];
@@ -75,11 +75,11 @@ class AiRepositoryImpl implements AiRepository {
 
   @override
   List<String> getQuickActions() {
-    return ["Find Tools", "Sell an Item", "ShareComunity Help", "Study Plan"];
+    return ["Find Tools", "Sell an Item", "UniShare Help", "Study Plan"];
   }
 
   @override
   String getOnboardingMessage() {
-    return "Hi! I'm your UniTool AI assistant. I can help with marketplace tools, ShareComunity requests, studying, and app navigation.";
+    return "Hi! I'm your UniTool AI assistant. I can help with marketplace tools, UniShare requests, studying, and app navigation.";
   }
 }

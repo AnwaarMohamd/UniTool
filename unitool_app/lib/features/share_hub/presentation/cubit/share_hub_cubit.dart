@@ -25,6 +25,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   Timer? _requestRefreshDebounce;
   Timer? _offerRefreshDebounce;
   final Set<String> _locallyRejectedOfferIds = {};
+  bool _showingMyRequests = false;
 
   void _watchShareHubRealtime() {
     final supabase = Supabase.instance.client;
@@ -79,6 +80,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     RequestStatus? status,
     bool refresh = true,
   }) async {
+    _showingMyRequests = false;
     if (refresh) {
       emit(state.copyWith(isLoading: true, error: null));
     }
@@ -349,7 +351,11 @@ class ShareHubCubit extends Cubit<ShareHubState> {
     }
   }
 
-  Future<void> updateOfferStatus(String offerId, OfferStatus status) async {
+  Future<void> updateOfferStatus(
+    String offerId,
+    OfferStatus status, {
+    String? rejectionReason,
+  }) async {
     try {
       String? needId;
       final originalOffers = state.offers;
@@ -373,7 +379,11 @@ class ShareHubCubit extends Cubit<ShareHubState> {
         );
       }
 
-      await repository.updateOfferStatus(offerId, status);
+      await repository.updateOfferStatus(
+        offerId,
+        status,
+        rejectionReason: rejectionReason,
+      );
 
       if (status == OfferStatus.rejected) {
         if (needId != null) await refreshRequest(needId);
@@ -448,6 +458,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   // ============================================
 
   Future<void> loadMyRequests() async {
+    _showingMyRequests = true;
     try {
       emit(state.copyWith(isLoading: true, error: null));
 
@@ -688,6 +699,19 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   Future<void> _refreshVisibleRequests() async {
     if (isClosed) return;
     try {
+      if (_showingMyRequests) {
+        final requests = _mergeFreshRequests(await repository.getMyRequests());
+        if (isClosed) return;
+        emit(
+          state.copyWith(
+            requests: requests,
+            availableCategories: _mergeCategoryOptions(requests),
+            hasReachedMax: true,
+          ),
+        );
+        return;
+      }
+
       final requests = _mergeFreshRequests(
         await repository.getRequests(
           priority: state.selectedPriorityFilter,
@@ -830,6 +854,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   }
 
   Future<void> _loadRequestsWithFilters() async {
+    _showingMyRequests = false;
     debugPrint('=== CUBIT: _loadRequestsWithFilters ===');
     debugPrint(
       'Priority: ${state.selectedPriorityFilter?.displayName ?? "All"}',
@@ -867,6 +892,7 @@ class ShareHubCubit extends Cubit<ShareHubState> {
   }
 
   void clearFilters() {
+    _showingMyRequests = false;
     debugPrint('=== CUBIT: clearFilters ===');
     emit(
       state.copyWith(

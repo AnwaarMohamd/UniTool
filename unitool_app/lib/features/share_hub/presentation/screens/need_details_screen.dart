@@ -407,7 +407,7 @@ class _NeedDetailsScreenState extends State<NeedDetailsScreen>
 
   Future<void> _shareNeed(ShareHubRequest request) async {
     final box = context.findRenderObject() as RenderBox?;
-    final title = 'ShareComunity need: ${request.category}';
+    final title = 'UniShare need: ${request.category}';
     final details = [
       title,
       if (request.description.trim().isNotEmpty) request.description.trim(),

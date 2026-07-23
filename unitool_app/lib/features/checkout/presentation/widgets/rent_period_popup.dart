@@ -19,7 +19,11 @@ import '../cubit/checkout_cubit.dart';
 import '../cubit/checkout_state.dart';
 import '../screens/stripe_checkout_screen.dart';
 
-void showRentPeriodPopup(BuildContext context, ToolModel tool) {
+void showRentPeriodPopup(
+  BuildContext context,
+  ToolModel tool, {
+  VoidCallback? onTransactionComplete,
+}) {
   showDialog(
     context: context,
     barrierDismissible: true,
@@ -167,6 +171,7 @@ void showRentPeriodPopup(BuildContext context, ToolModel tool) {
                                         ),
                                       );
                                   if (result == null) return;
+                                  onTransactionComplete?.call();
                                   _refreshMarketplaceAfterTransaction();
                                   if (!dialogContext.mounted) return;
                                   Navigator.pop(dialogContext);

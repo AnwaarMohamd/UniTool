@@ -53,18 +53,19 @@ class ShareHubBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      "ShareComunity",
+                      "UniShare",
                       style: TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 18,
+
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       "Request help from $faculty students",
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -73,7 +74,10 @@ class ShareHubBanner extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
@@ -89,11 +93,7 @@ class ShareHubBanner extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: 4),
-                    Icon(
-                      Icons.arrow_forward,
-                      color: Colors.white,
-                      size: 14,
-                    ),
+                    Icon(Icons.arrow_forward, color: Colors.white, size: 14),
                   ],
                 ),
               ),

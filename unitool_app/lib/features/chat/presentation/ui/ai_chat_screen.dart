@@ -57,7 +57,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to ShareComunity';
+        return 'Go to UniShare';
       case MessageAction.searchTools:
         return 'Search Tools';
       case MessageAction.suggestRequestTitle:
@@ -78,7 +78,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to ShareComunity';
+        return 'Go to UniShare';
       case MessageAction.searchTools:
         return 'Search';
       case MessageAction.suggestRequestTitle:
@@ -186,7 +186,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 const SizedBox(width: 12),
                 const Text(
                   'UniTool AI',
-                  style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
+                  ),
                 ),
               ],
             ),
@@ -247,7 +250,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                               'Hi! I\'m UniTool AI',
                               style: TextStyle(
                                 fontSize: 24,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.text,
                               ),
                             ),
@@ -691,7 +694,7 @@ class _ChatBubble extends StatelessWidget {
       case MessageAction.navigateToDiscover:
         return 'Go to Marketplace';
       case MessageAction.navigateToShareHub:
-        return 'Go to ShareComunity';
+        return 'Go to UniShare';
       case MessageAction.searchTools:
         return 'Search Tools';
       case MessageAction.suggestRequestTitle:

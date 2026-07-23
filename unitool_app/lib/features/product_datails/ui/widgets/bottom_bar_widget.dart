@@ -23,6 +23,7 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
   final _rentalStatusRepository = RentalStatusRepository();
   DateTime? _rentedUntilDate;
   bool _loadingRentalStatus = true;
+  bool _markedUnavailableAfterPayment = false;
 
   ToolModel get tool => widget.tool;
 
@@ -51,9 +52,6 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
     }
   }
 
-  bool get _isCurrentlyRented =>
-      tool.isForRent && (!tool.available || _rentedUntilDate != null);
-
   bool get _isOwner =>
       tool.ownerId != null &&
       tool.ownerId == Supabase.instance.client.auth.currentUser?.id;
@@ -77,7 +75,10 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
         final isAvailable = row?['available'] == null
             ? tool.available
             : row!['available'] == true;
-        return _buildBar(context, isAvailable);
+        return _buildBar(
+          context,
+          isAvailable && !_markedUnavailableAfterPayment,
+        );
       },
     );
   }
@@ -168,13 +169,32 @@ class _BottomBarWidgetState extends State<BottomBarWidget> {
                                 ? tool.isForRent
                                       ? () {
                                           HapticFeedback.mediumImpact();
-                                          showRentPeriodPopup(context, tool);
+                                          showRentPeriodPopup(
+                                            context,
+                                            tool,
+                                            onTransactionComplete: () {
+                                              if (!mounted) return;
+                                              setState(() {
+                                                _markedUnavailableAfterPayment =
+                                                    true;
+                                                _loadingRentalStatus = true;
+                                              });
+                                              _loadRentalStatus();
+                                            },
+                                          );
                                         }
                                       : () {
                                           HapticFeedback.mediumImpact();
                                           showPurchaseConfirmPopup(
                                             context,
                                             tool,
+                                            onTransactionComplete: () {
+                                              if (!mounted) return;
+                                              setState(() {
+                                                _markedUnavailableAfterPayment =
+                                                    true;
+                                              });
+                                            },
                                           );
                                         }
                                 : null,

@@ -420,7 +420,10 @@ class MessagingRepository {
     final attachmentsSupported = hasAttachment
         ? await supportsMessageAttachments()
         : false;
-    final fallbackContent = attachmentType == 'image' ? 'Photo' : 'File';
+    final normalizedAttachmentType = attachmentType?.toLowerCase() ?? '';
+    final fallbackContent = normalizedAttachmentType.startsWith('image')
+        ? 'Photo'
+        : 'File';
     final messageContent = trimmed.isEmpty ? fallbackContent : trimmed;
     final payload = <String, dynamic>{
       'conversation_id': conversationId,
@@ -731,7 +734,7 @@ class MessagingRepository {
 
   ProductChatInfo _productInfoFromNeedOffer(Map<String, dynamic> offer) {
     return ProductChatInfo(
-      productName: offer['message']?.toString() ?? 'ShareComunity offer',
+      productName: offer['message']?.toString() ?? 'UniShare offer',
       productPrice: (offer['price'] is num)
           ? (offer['price'] as num).toDouble()
           : double.tryParse(offer['price']?.toString() ?? '') ?? 0.0,
@@ -826,25 +829,72 @@ class MessagingRepository {
     return await fetchConversationSummary(conversationId);
   }
 
-  Stream<List<ConversationSummary>> watchConversations() async* {
+  Stream<List<ConversationSummary>> watchConversations() {
     final userId = currentUserId;
     if (userId == null) {
-      yield const [];
-      return;
+      return Stream.value(const []);
     }
 
-    final cached = await getCachedConversations();
-    if (cached.isNotEmpty) yield cached;
+    late final StreamController<List<ConversationSummary>> controller;
+    StreamSubscription<List<Map<String, dynamic>>>? messageSubscription;
+    StreamSubscription<List<Map<String, dynamic>>>? conversationSubscription;
+    Timer? refreshDebounce;
+    List<ConversationSummary>? lastSnapshot;
 
-    final fresh = await fetchConversations();
-    if (cached.isEmpty || !_sameConversationSnapshot(cached, fresh)) {
-      yield fresh;
+    Future<void> emitFresh({bool force = false}) async {
+      try {
+        final fresh = await fetchConversations();
+        if (controller.isClosed) return;
+        final previous = lastSnapshot;
+        if (force ||
+            previous == null ||
+            !_sameConversationSnapshot(previous, fresh)) {
+          lastSnapshot = fresh;
+          controller.add(fresh);
+        }
+      } catch (error, stackTrace) {
+        if (!controller.isClosed) controller.addError(error, stackTrace);
+      }
     }
 
-    yield* _supabase
-        .from('messages')
-        .stream(primaryKey: ['id'])
-        .asyncMap((_) => fetchConversations());
+    void scheduleRefresh() {
+      refreshDebounce?.cancel();
+      refreshDebounce = Timer(
+        const Duration(milliseconds: 250),
+        () => emitFresh(),
+      );
+    }
+
+    controller = StreamController<List<ConversationSummary>>(
+      onListen: () async {
+        try {
+          final cached = await getCachedConversations();
+          if (cached.isNotEmpty && !controller.isClosed) {
+            lastSnapshot = cached;
+            controller.add(cached);
+          }
+          await emitFresh(force: cached.isEmpty);
+
+          messageSubscription = _supabase
+              .from('messages')
+              .stream(primaryKey: ['id'])
+              .listen((_) => scheduleRefresh(), onError: controller.addError);
+          conversationSubscription = _supabase
+              .from('conversations')
+              .stream(primaryKey: ['id'])
+              .listen((_) => scheduleRefresh(), onError: controller.addError);
+        } catch (error, stackTrace) {
+          if (!controller.isClosed) controller.addError(error, stackTrace);
+        }
+      },
+      onCancel: () async {
+        refreshDebounce?.cancel();
+        await messageSubscription?.cancel();
+        await conversationSubscription?.cancel();
+      },
+    );
+
+    return controller.stream;
   }
 
   Future<void> _refreshCachedConversation(

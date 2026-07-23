@@ -20,6 +20,8 @@ class ShareHubFeedScreen extends StatefulWidget {
 class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
   final NotificationRepository _notificationRepository =
       NotificationRepository();
+  bool _filtersExpanded = false;
+  bool _showMyNeeds = false;
 
   @override
   void initState() {
@@ -57,10 +59,11 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
                 size: 20,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             const Text(
-              'ShareComunity',
-              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              'UniShare',
+              
+              style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 1.2 , fontFamily: 'Poppins'),
             ),
           ],
         ),
@@ -115,7 +118,9 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => context.read<ShareHubCubit>().loadRequests(),
+        onRefresh: () => _showMyNeeds
+            ? context.read<ShareHubCubit>().loadMyRequests()
+            : context.read<ShareHubCubit>().loadRequests(),
         color: AppColors.primary,
         child: Container(
           decoration: const BoxDecoration(
@@ -436,7 +441,7 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
 
         return Container(
           margin: const EdgeInsets.all(8),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
@@ -455,7 +460,6 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header row
               Row(
                 children: [
                   Icon(Icons.tune_rounded, size: 16, color: AppColors.primary),
@@ -517,105 +521,211 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
               ),
               const SizedBox(height: 10),
 
-              // Priority Filter
-              _buildFilterSection(
-                icon: Icons.flag_rounded,
-                label: 'Priority',
+              Row(
                 children: [
-                  _buildAnimatedChip(
+                  _buildModeChip(
                     label: 'All',
-                    isSelected: state.selectedPriorityFilter == null,
-                    onTap: () =>
-                        context.read<ShareHubCubit>().setPriorityFilter(null),
+                    isSelected: !_showMyNeeds,
+                    onTap: () {
+                      if (!_showMyNeeds) return;
+                      setState(() => _showMyNeeds = false);
+                      context.read<ShareHubCubit>().loadRequests();
+                    },
                   ),
-                  const SizedBox(width: 6),
-                  _buildAnimatedChip(
-                    label: 'Low',
-                    color: const Color(0xFF4CAF50),
-                    isSelected:
-                        state.selectedPriorityFilter == NeedPriority.low,
-                    onTap: () =>
-                        context.read<ShareHubCubit>().setPriorityFilter(
-                          state.selectedPriorityFilter == NeedPriority.low
-                              ? null
-                              : NeedPriority.low,
-                        ),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildAnimatedChip(
-                    label: 'Medium',
-                    color: const Color(0xFFFF9800),
-                    isSelected:
-                        state.selectedPriorityFilter == NeedPriority.normal,
-                    onTap: () =>
-                        context.read<ShareHubCubit>().setPriorityFilter(
-                          state.selectedPriorityFilter == NeedPriority.normal
-                              ? null
-                              : NeedPriority.normal,
-                        ),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildAnimatedChip(
-                    label: 'Urgent',
-                    color: const Color(0xFFF44336),
-                    isSelected:
-                        state.selectedPriorityFilter == NeedPriority.urgent,
-                    onTap: () =>
-                        context.read<ShareHubCubit>().setPriorityFilter(
-                          state.selectedPriorityFilter == NeedPriority.urgent
-                              ? null
-                              : NeedPriority.urgent,
-                        ),
+                  const SizedBox(width: 8),
+                  _buildModeChip(
+                    label: 'My Needs',
+                    isSelected: _showMyNeeds,
+                    onTap: () {
+                      if (_showMyNeeds) return;
+                      setState(() => _showMyNeeds = true);
+                      context.read<ShareHubCubit>().loadMyRequests();
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
 
-              // Status Filter
-              _buildFilterSection(
-                icon: Icons.sync_alt_rounded,
-                label: 'Status',
-                children: [
-                  _buildAnimatedChip(
-                    label: 'All',
-                    isSelected: state.selectedStatusFilter == null,
-                    onTap: () =>
-                        context.read<ShareHubCubit>().setStatusFilter(null),
+              AnimatedCrossFade(
+                firstChild: const SizedBox.shrink(),
+                secondChild: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildFilterSection(
+                        icon: Icons.flag_rounded,
+                        label: 'Priority',
+                        children: [
+                          _buildAnimatedChip(
+                            label: 'All',
+                            isSelected: state.selectedPriorityFilter == null,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setPriorityFilter(
+                                null,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAnimatedChip(
+                            label: 'Low',
+                            color: const Color(0xFF4CAF50),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.low,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setPriorityFilter(
+                                state.selectedPriorityFilter == NeedPriority.low
+                                    ? null
+                                    : NeedPriority.low,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAnimatedChip(
+                            label: 'Medium',
+                            color: const Color(0xFFFF9800),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.normal,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setPriorityFilter(
+                                state.selectedPriorityFilter ==
+                                        NeedPriority.normal
+                                    ? null
+                                    : NeedPriority.normal,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAnimatedChip(
+                            label: 'Urgent',
+                            color: const Color(0xFFF44336),
+                            isSelected:
+                                state.selectedPriorityFilter ==
+                                NeedPriority.urgent,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setPriorityFilter(
+                                state.selectedPriorityFilter ==
+                                        NeedPriority.urgent
+                                    ? null
+                                    : NeedPriority.urgent,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      _buildFilterSection(
+                        icon: Icons.sync_alt_rounded,
+                        label: 'Status',
+                        children: [
+                          _buildAnimatedChip(
+                            label: 'All',
+                            isSelected: state.selectedStatusFilter == null,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setStatusFilter(
+                                null,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAnimatedChip(
+                            label: 'Open',
+                            isSmall: true,
+                            isSelected:
+                                state.selectedStatusFilter ==
+                                RequestStatus.active,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setStatusFilter(
+                                state.selectedStatusFilter ==
+                                        RequestStatus.active
+                                    ? null
+                                    : RequestStatus.active,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAnimatedChip(
+                            label: 'Completed',
+                            isSmall: true,
+                            isSelected:
+                                state.selectedStatusFilter ==
+                                RequestStatus.completed,
+                            onTap: () {
+                              if (_showMyNeeds) {
+                                setState(() => _showMyNeeds = false);
+                              }
+                              context.read<ShareHubCubit>().setStatusFilter(
+                                state.selectedStatusFilter ==
+                                        RequestStatus.completed
+                                    ? null
+                                    : RequestStatus.completed,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      _buildCategoryDropdown(
+                        categories: categories,
+                        selectedCategory: state.selectedCategoryFilter,
+                        onChanged: (value) {
+                          if (_showMyNeeds) {
+                            setState(() => _showMyNeeds = false);
+                          }
+                          context.read<ShareHubCubit>().setCategoryFilter(
+                            value,
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  _buildAnimatedChip(
-                    label: 'Open',
-                    isSmall: true,
-                    isSelected:
-                        state.selectedStatusFilter == RequestStatus.active,
-                    onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                      state.selectedStatusFilter == RequestStatus.active
-                          ? null
-                          : RequestStatus.active,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildAnimatedChip(
-                    label: 'Completed',
-                    isSmall: true,
-                    isSelected:
-                        state.selectedStatusFilter == RequestStatus.completed,
-                    onTap: () => context.read<ShareHubCubit>().setStatusFilter(
-                      state.selectedStatusFilter == RequestStatus.completed
-                          ? null
-                          : RequestStatus.completed,
-                    ),
-                  ),
-                ],
+                ),
+                crossFadeState: _filtersExpanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 220),
+                firstCurve: Curves.easeOut,
+                secondCurve: Curves.easeOut,
+                sizeCurve: Curves.easeInOut,
               ),
-              const SizedBox(height: 8),
 
-              // Category Dropdown
-              _buildCategoryDropdown(
-                categories: categories,
-                selectedCategory: state.selectedCategoryFilter,
-                onChanged: (value) =>
-                    context.read<ShareHubCubit>().setCategoryFilter(value),
+              const SizedBox(height: 4),
+              Center(
+                child: IconButton(
+                  onPressed: () =>
+                      setState(() => _filtersExpanded = !_filtersExpanded),
+                  icon: Icon(
+                    _filtersExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: _filtersExpanded
+                      ? 'Collapse filters'
+                      : 'Expand filters',
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ],
           ),
@@ -696,6 +806,43 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : const Color(0xFFF7FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.primary
+                  : AppColors.border.withOpacity(0.55),
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppColors.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -831,11 +978,21 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
         initialValue: selectedCategory ?? allValue,
         onSelected: (value) => onChanged(value == allValue ? null : value),
         itemBuilder: (context) => [
-          const PopupMenuItem<String>(value: allValue, child: Text('All')),
+          const PopupMenuItem<String>(
+            value: allValue,
+            child: Text(
+              'All',
+              style: TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
           ...categories.map(
             (category) => PopupMenuItem<String>(
               value: category,
-              child: Text(category, overflow: TextOverflow.ellipsis),
+              child: Text(
+                category,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
             ),
           ),
         ],
@@ -851,8 +1008,8 @@ class _ShareHubFeedScreenState extends State<ShareHubFeedScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     color: isSelected ? Colors.white : AppColors.text,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0,
                   ),
                 ),
               ),

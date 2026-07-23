@@ -50,7 +50,11 @@ abstract class ShareHubRepository {
     String? rentalPeriod,
   });
 
-  Future<void> updateOfferStatus(String offerId, OfferStatus status);
+  Future<void> updateOfferStatus(
+    String offerId,
+    OfferStatus status, {
+    String? rejectionReason,
+  });
 
   Future<void> withdrawOffer(String offerId);
 

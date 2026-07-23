@@ -8,6 +8,7 @@ import 'package:unitool_app/features/add_item/presentation/screens/add_item_mast
 import 'package:unitool_app/features/home/data/models/home_tool_model.dart';
 import 'package:unitool_app/features/my_tools/data/my_tools_repository.dart';
 import 'package:unitool_app/features/my_tools/presentation/cubit/my_tools_cubit.dart';
+import 'package:unitool_app/shared/widgets/premium_page_header.dart';
 
 class MyToolsScreen extends StatelessWidget {
   const MyToolsScreen({super.key, this.isEmbedded = false});
@@ -48,16 +49,11 @@ class _MyToolsView extends StatelessWidget {
       builder: (context, state) {
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
+          appBar: PremiumPageHeader(
             automaticallyImplyLeading: !isEmbedded,
-            title: const Text(
-              'My Tools',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24),
-            ),
-
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            foregroundColor: AppColors.text,
+            title: 'My Tools',
+            subtitle: 'Manage your listings and availability.',
+            icon: Remix.tools_line,
           ),
           body: switch (state) {
             MyToolsLoading() || MyToolsInitial() => const _MyToolsShimmer(),

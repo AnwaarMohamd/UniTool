@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon/remixicon.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/helpers/error_dialog.dart';
@@ -32,6 +33,8 @@ class StripeCheckoutScreen extends StatefulWidget {
 }
 
 class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
+  static const _savedPaymentPrefix = 'saved_payment_info_';
+
   final _formKey = GlobalKey<FormState>();
   final _cardController = TextEditingController();
   final _expiryController = TextEditingController();
@@ -41,6 +44,12 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
   final _repository = CheckoutRepository();
   bool _saveInfo = true;
   bool _isPaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedPaymentInfo();
+  }
 
   @override
   void dispose() {
@@ -58,6 +67,11 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
     setState(() => _isPaying = true);
     try {
       final email = Supabase.instance.client.auth.currentUser?.email ?? '';
+      if (_saveInfo) {
+        await _savePaymentInfo();
+      } else {
+        await _clearSavedPaymentInfo();
+      }
 
       // Check if this is a marketplace purchase, ShareHub purchase, or rental
       if (widget.isPurchase) {
@@ -110,6 +124,56 @@ class _StripeCheckoutScreenState extends State<StripeCheckoutScreen> {
     } finally {
       if (mounted) setState(() => _isPaying = false);
     }
+  }
+
+  Future<void> _loadSavedPaymentInfo() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final prefix = '$_savedPaymentPrefix$userId';
+    if (!mounted) return;
+
+    setState(() {
+      _cardController.text = prefs.getString('${prefix}_card') ?? '';
+      _expiryController.text = prefs.getString('${prefix}_expiry') ?? '';
+      _cvcController.text = prefs.getString('${prefix}_cvc') ?? '';
+      _nameController.text = prefs.getString('${prefix}_name') ?? '';
+      _phoneController.text = prefs.getString('${prefix}_phone') ?? '';
+      _saveInfo = prefs.getBool('${prefix}_enabled') ?? true;
+    });
+  }
+
+  Future<void> _savePaymentInfo() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final prefix = '$_savedPaymentPrefix$userId';
+    await Future.wait([
+      prefs.setBool('${prefix}_enabled', true),
+      prefs.setString('${prefix}_card', _cardController.text.trim()),
+      prefs.setString('${prefix}_expiry', _expiryController.text.trim()),
+      prefs.setString('${prefix}_cvc', _cvcController.text.trim()),
+      prefs.setString('${prefix}_name', _nameController.text.trim()),
+      prefs.setString('${prefix}_phone', _phoneController.text.trim()),
+    ]);
+  }
+
+  Future<void> _clearSavedPaymentInfo() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final prefix = '$_savedPaymentPrefix$userId';
+    await Future.wait([
+      prefs.setBool('${prefix}_enabled', false),
+      prefs.remove('${prefix}_card'),
+      prefs.remove('${prefix}_expiry'),
+      prefs.remove('${prefix}_cvc'),
+      prefs.remove('${prefix}_name'),
+      prefs.remove('${prefix}_phone'),
+    ]);
   }
 
   @override

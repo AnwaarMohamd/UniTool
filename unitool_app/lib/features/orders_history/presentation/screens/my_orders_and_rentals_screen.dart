@@ -9,6 +9,7 @@ import 'package:unitool_app/features/checkout/presentation/widgets/rent_period_p
 import 'package:unitool_app/features/orders_history/widgets/empty_orders_view.dart';
 import 'package:unitool_app/features/orders_history/widgets/order_item_card.dart';
 import 'package:unitool_app/features/orders_history/widgets/orders_tab_bar.dart';
+import 'package:unitool_app/shared/widgets/premium_page_header.dart';
 
 import '../../data/models/order_item_model.dart';
 import '../../data/repos/orders_history_repository.dart';
@@ -178,17 +179,12 @@ class _MyOrdersAndRentalsScreenState extends State<MyOrdersAndRentalsScreen> {
         return cubit;
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7FAFA),
-        appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        appBar: PremiumPageHeader(
           automaticallyImplyLeading: !widget.isEmbedded,
-          title: const Text(
-            'Orders & Rentals',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-          ),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: const Color(0xFFF7FAFA),
-          foregroundColor: Colors.black87,
+          title: 'Orders & Rentals',
+          subtitle: 'Track rentals, purchases, and returns.',
+          icon: Remix.shopping_bag_3_line,
         ),
         body: BlocBuilder<OrdersHistoryCubit, OrdersHistoryState>(
           builder: (context, state) {

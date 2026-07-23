@@ -7,14 +7,14 @@ class GoogleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: () {
-        context.read<LoginCubit>().loginWithGoogle();
-      },
-
-      icon: Image.asset('assets/images/google.png', height: 22),
-
-      label: const Text("Continue with Google"),
+    return Center(
+      child: OutlinedButton.icon(
+        onPressed: () {
+          context.read<LoginCubit>().loginWithGoogle();
+        },
+        icon: Image.asset('assets/images/google.png', height: 22),
+        label: const Text("Continue with Google"),
+      ),
     );
   }
 }

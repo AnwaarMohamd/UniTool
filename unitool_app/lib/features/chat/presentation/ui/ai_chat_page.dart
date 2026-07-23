@@ -119,9 +119,10 @@ class _AiChatPageState extends State<AiChatPage> {
                 child: const Text(
                   'UniTool AI',
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
                     fontSize: 18,
+                    letterSpacing: 0,
                   ),
                 ),
               ),
@@ -130,7 +131,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 style: TextStyle(
                   fontSize: 10,
                   color: Colors.green,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],

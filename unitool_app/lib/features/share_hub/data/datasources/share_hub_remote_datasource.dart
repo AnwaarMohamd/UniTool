@@ -415,11 +415,22 @@ class ShareHubRemoteDataSource {
     }
   }
 
-  Future<void> updateOfferStatus(String offerId, OfferStatus status) async {
+  Future<void> updateOfferStatus(
+    String offerId,
+    OfferStatus status, {
+    String? rejectionReason,
+  }) async {
     try {
+      final updates = <String, dynamic>{'status': status.toJson};
+      if (status == OfferStatus.rejected &&
+          rejectionReason != null &&
+          rejectionReason.trim().isNotEmpty) {
+        updates['rejection_reason'] = rejectionReason.trim();
+      }
+
       await supabase
           .from('need_offers')
-          .update({'status': status.toJson})
+          .update(updates)
           .eq('id', offerId);
     } catch (e) {
       throw Exception('Failed to update offer status: $e');

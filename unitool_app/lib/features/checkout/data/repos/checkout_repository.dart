@@ -75,25 +75,11 @@ class CheckoutRepository {
     final rentalId = rental['id'].toString();
     debugPrint('[Checkout][Rental] rentals insert success: rentalId=$rentalId');
 
-    // 2️⃣ Mark item as unavailable (the DB trigger also does this, but being explicit is harmless)
-    try {
-      debugPrint(
-        '[Checkout][Rental] updating items.available for itemId=${tool.id}',
-      );
-      await _supabaseClient
-          .from('items')
-          .update({'available': false})
-          .eq('id', tool.id);
-      debugPrint(
-        '[Checkout][Rental] items.available update success for itemId=${tool.id}',
-      );
-    } on PostgrestException catch (error) {
-      _logSupabaseError('items availability update failed', error);
-      rethrow;
-    } catch (error) {
-      debugPrint('[Checkout] items availability update failed: $error');
-      rethrow;
-    }
+    await _markItemUnavailableAfterCheckout(
+      itemId: tool.id,
+      rentalId: rentalId,
+      transactionType: transactionType,
+    );
 
     // 3️⃣ Create conversation
     String conversationId;
@@ -195,9 +181,9 @@ class CheckoutRepository {
           .eq('id', offerId)
           .single();
       productName =
-          offerResponse['message'] as String? ?? 'ShareComunity offer';
+          offerResponse['message'] as String? ?? 'UniShare offer';
     } catch (e) {
-      productName = 'ShareComunity offer';
+      productName = 'UniShare offer';
     }
 
     final transactionId = offerId;
@@ -256,6 +242,61 @@ class CheckoutRepository {
       '[Checkout] $action: code=${error.code}, message=${error.message}, '
       'details=${error.details}, hint=${error.hint}',
     );
+  }
+
+  Future<void> _markItemUnavailableAfterCheckout({
+    required String itemId,
+    required String rentalId,
+    required String transactionType,
+  }) async {
+    try {
+      debugPrint(
+        '[Checkout] marking item unavailable via RPC: itemId=$itemId, rentalId=$rentalId, transactionType=$transactionType',
+      );
+      final result = await _supabaseClient.rpc(
+        'mark_item_unavailable_after_checkout',
+        params: {
+          'p_item_id': itemId,
+          'p_rental_id': rentalId,
+          'p_transaction_type': transactionType,
+        },
+      );
+      if (result is Map && result['success'] == false) {
+        throw Exception(
+          result['error']?.toString() ?? 'Could not update item status.',
+        );
+      }
+      debugPrint('[Checkout] item availability RPC success for itemId=$itemId');
+      return;
+    } on PostgrestException catch (error) {
+      if (!_isMissingRpc(error)) {
+        _logSupabaseError('item availability RPC failed', error);
+        rethrow;
+      }
+      debugPrint(
+        '[Checkout] item availability RPC missing; falling back to direct update.',
+      );
+    }
+
+    try {
+      await _supabaseClient
+          .from('items')
+          .update({
+            'available': false,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', itemId);
+      debugPrint('[Checkout] direct item availability update success');
+    } on PostgrestException catch (error) {
+      _logSupabaseError('direct item availability update failed', error);
+      rethrow;
+    }
+  }
+
+  bool _isMissingRpc(PostgrestException error) {
+    return error.code == 'PGRST202' ||
+        error.message.contains('Could not find the function') ||
+        error.message.contains('does not exist');
   }
 
   Future<void> _completeShareHubNeed({

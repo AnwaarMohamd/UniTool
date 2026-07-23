@@ -18,6 +18,7 @@ import 'package:unitool_app/features/profile/presentation/widgets/profile_header
 import 'package:unitool_app/features/profile/presentation/widgets/profile_option_tile.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_shimmer_loading.dart';
 import 'package:unitool_app/features/profile/presentation/widgets/profile_stats_dashboard.dart';
+import 'package:unitool_app/shared/widgets/premium_page_header.dart';
 import 'account_security_screen.dart';
 import 'edit_profile_screen.dart';
 
@@ -32,207 +33,204 @@ class ProfileScreen extends StatelessWidget {
         ProfileCubit.onDashboardChanged = cubit.loadUserProfile;
         return cubit;
       },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text(
-            'My Profile',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 23),
-          ),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          foregroundColor: AppColors.text,
-        ),
-        body: BlocListener<ProfileCubit, ProfileState>(
-          listener: (context, state) {
-            if (state is ProfileActionSuccess) {
-              showSuccessDialog(
-                context,
-                title: 'Profile Updated',
-                message: state.message,
-                buttonText: 'OK',
-              );
-            }
-          },
-          child: BlocBuilder<ProfileCubit, ProfileState>(
-            builder: (context, profileState) {
-              if (profileState is ProfileLoading) {
-                return const ProfileShimmerLoading();
+      child: SafeArea(
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          // appBar: const PremiumPageHeader(
+          //   automaticallyImplyLeading: false,
+          //   title: 'My Profile',
+          //   subtitle: 'Your campus identity and account.',
+          //   icon: Remix.user_3_line,
+          // ),
+          body: BlocListener<ProfileCubit, ProfileState>(
+            listener: (context, state) {
+              if (state is ProfileActionSuccess) {
+                showSuccessDialog(
+                  context,
+                  title: 'Profile Updated',
+                  message: state.message,
+                  buttonText: 'OK',
+                );
               }
-
-              if (profileState is ProfileLoaded) {
-                final profile = profileState.profile;
-                return BlocBuilder<FavoritesCubit, FavoritesState>(
-                  builder: (context, favoritesState) {
-                    final homeState = context.watch<HomeCubit>().state;
-                    final favoriteIds = favoritesState is FavoritesLoaded
-                        ? favoritesState.favoriteIds
-                        : context.read<FavoritesCubit>().favoriteIds;
-                    final allTools = homeState is HomeLoaded
-                        ? homeState.allTools
-                        : <ToolModel>[];
-                    final favoriteTools = allTools
-                        .where((tool) => favoriteIds.contains(tool.id))
-                        .toList();
-
-                    return LayoutBuilder(
-                      builder: (context, constraints) {
-                        final horizontalPadding = constraints.maxWidth < 380
-                            ? 14.0
-                            : 20.0;
-
-                        return SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(
-                            horizontalPadding,
-                            12,
-                            horizontalPadding,
-                            40,
-                          ),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 980),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ProfileHeaderCard(
-                                    name: profile.fullName,
-                                    faculty: profile.faculty,
-                                    university: profile.university,
-                                    avatarUrl: profile.avatarUrl,
-                                    onImageSelected: (imageFile) => context
-                                        .read<ProfileCubit>()
-                                        .updateProfileAvatar(imageFile),
-                                    onEditPressed: () {
-                                      Navigator.push(
+            },
+            child: BlocBuilder<ProfileCubit, ProfileState>(
+              builder: (context, profileState) {
+                if (profileState is ProfileLoading) {
+                  return const ProfileShimmerLoading();
+                }
+        
+                if (profileState is ProfileLoaded) {
+                  final profile = profileState.profile;
+                  return BlocBuilder<FavoritesCubit, FavoritesState>(
+                    builder: (context, favoritesState) {
+                      final homeState = context.watch<HomeCubit>().state;
+                      final favoriteIds = favoritesState is FavoritesLoaded
+                          ? favoritesState.favoriteIds
+                          : context.read<FavoritesCubit>().favoriteIds;
+                      final allTools = homeState is HomeLoaded
+                          ? homeState.allTools
+                          : <ToolModel>[];
+                      final favoriteTools = allTools
+                          .where((tool) => favoriteIds.contains(tool.id))
+                          .toList();
+        
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          final horizontalPadding = constraints.maxWidth < 380
+                              ? 14.0
+                              : 20.0;
+        
+                          return SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              12,
+                              horizontalPadding,
+                              40,
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 980),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ProfileHeaderCard(
+                                      name: profile.fullName,
+                                      faculty: profile.faculty,
+                                      university: profile.university,
+                                      avatarUrl: profile.avatarUrl,
+                                      onImageSelected: (imageFile) => context
+                                          .read<ProfileCubit>()
+                                          .updateProfileAvatar(imageFile),
+                                      onEditPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => BlocProvider.value(
+                                              value: context.read<ProfileCubit>(),
+                                              child: EditProfileScreen(
+                                                profile: profile,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 30),
+                                    const _ProfileSectionHeader(
+                                      icon: Remix.dashboard_3_line,
+                                      title: 'Student Dashboard',
+                                    ),
+                                    const SizedBox(height: 14),
+                                    ProfileStatsDashboard(
+                                      itemsListed: profile.itemsListed,
+                                      activeRentals: profile.activeRentals,
+                                      totalEarnings: profile.totalEarnings,
+                                      totalSpent: profile.totalSpent,
+                                    ),
+                                    const SizedBox(height: 32),
+                                    _ProfileSectionHeader(
+                                      icon: Remix.heart_3_line,
+                                      title: 'Favorites',
+                                      count: favoriteTools.length,
+                                    ),
+                                    const SizedBox(height: 14),
+                                    ProfileFavoritesSection(
+                                      favoriteTools: favoriteTools,
+                                    ),
+                                    const SizedBox(height: 32),
+                                    const _ProfileSectionHeader(
+                                      icon: Remix.settings_3_line,
+                                      title: 'Account Settings',
+                                    ),
+                                    const SizedBox(height: 14),
+                                    ProfileOptionTile(
+                                      icon: Remix.shield_keyhole_line,
+                                      title: 'Account Security & Password',
+                                      onTap: () => Navigator.push(
                                         context,
                                         MaterialPageRoute(
                                           builder: (_) => BlocProvider.value(
                                             value: context.read<ProfileCubit>(),
-                                            child: EditProfileScreen(
-                                              profile: profile,
-                                            ),
+                                            child: const AccountSecurityScreen(),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 30),
-                                  const _ProfileSectionHeader(
-                                    icon: Remix.dashboard_3_line,
-                                    title: 'Student Dashboard',
-                                  ),
-                                  const SizedBox(height: 14),
-                                  ProfileStatsDashboard(
-                                    itemsListed: profile.itemsListed,
-                                    activeRentals: profile.activeRentals,
-                                    totalEarnings: profile.totalEarnings,
-                                    totalSpent: profile.totalSpent,
-                                  ),
-                                  const SizedBox(height: 32),
-                                  _ProfileSectionHeader(
-                                    icon: Remix.heart_3_line,
-                                    title: 'Favorites',
-                                    count: favoriteTools.length,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  ProfileFavoritesSection(
-                                    favoriteTools: favoriteTools,
-                                  ),
-                                  const SizedBox(height: 32),
-                                  const _ProfileSectionHeader(
-                                    icon: Remix.settings_3_line,
-                                    title: 'Account Settings',
-                                  ),
-                                  const SizedBox(height: 14),
-                                  ProfileOptionTile(
-                                    icon: Remix.shield_keyhole_line,
-                                    title: 'Account Security & Password',
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => BlocProvider.value(
-                                          value: context.read<ProfileCubit>(),
-                                          child: const AccountSecurityScreen(),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  ProfileOptionTile(
-                                    icon: Remix.logout_box_line,
-                                    title: 'Logout',
-                                    iconColor: Colors.red,
-                                    onTap: () async {
-                                      final confirmed = await showDialog<bool>(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              20,
+                                    ProfileOptionTile(
+                                      icon: Remix.logout_box_line,
+                                      title: 'Logout',
+                                      iconColor: Colors.red,
+                                      onTap: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(
+                                                20,
+                                              ),
                                             ),
+                                            title: const Text('Sign Out'),
+                                            content: const Text(
+                                              'Are you sure you want to sign out?',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, true),
+                                                child: const Text('Sign Out'),
+                                              ),
+                                            ],
                                           ),
-                                          title: const Text('Sign Out'),
-                                          content: const Text(
-                                            'Are you sure you want to sign out?',
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, false),
-                                              child: const Text('Cancel'),
-                                            ),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, true),
-                                              child: const Text('Sign Out'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                      if (confirmed != true ||
-                                          !context.mounted) {
-                                        return;
-                                      }
-                                      try {
-                                        await context
-                                            .read<ProfileCubit>()
-                                            .logout();
-                                        if (!context.mounted) return;
-                                        Navigator.pushNamedAndRemoveUntil(
-                                          context,
-                                          '/login',
-                                          (route) => false,
                                         );
-                                      } catch (error) {
-                                        if (!context.mounted) return;
-                                        showErrorDialog(
-                                          context,
-                                          title: 'Logout Failed',
-                                          message: error
-                                              .toString()
-                                              .replaceFirst('Exception: ', ''),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ],
+                                        if (confirmed != true ||
+                                            !context.mounted) {
+                                          return;
+                                        }
+                                        try {
+                                          await context
+                                              .read<ProfileCubit>()
+                                              .logout();
+                                          if (!context.mounted) return;
+                                          Navigator.pushNamedAndRemoveUntil(
+                                            context,
+                                            '/login',
+                                            (route) => false,
+                                          );
+                                        } catch (error) {
+                                          if (!context.mounted) return;
+                                          showErrorDialog(
+                                            context,
+                                            title: 'Logout Failed',
+                                            message: error
+                                                .toString()
+                                                .replaceFirst('Exception: ', ''),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              }
-
-              if (profileState is ProfileError) {
-                return _ProfileErrorState(message: profileState.message);
-              }
-
-              return const SizedBox();
-            },
+                          );
+                        },
+                      );
+                    },
+                  );
+                }
+        
+                if (profileState is ProfileError) {
+                  return _ProfileErrorState(message: profileState.message);
+                }
+        
+                return const SizedBox();
+              },
+            ),
           ),
         ),
       ),
