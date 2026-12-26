@@ -18,14 +18,44 @@ UniTool is a Flutter marketplace for university students to rent, buy, sell, and
 - SQLite and SharedPreferences
 - OpenStreetMap
 
-## Requirements
+## 📂 Project Structure
 
-- Flutter SDK with Dart `^3.10.8` (see `pubspec.yaml`)
-- A Supabase project
+```text
+unitool_app/
+├── api/          # Marketplace proxy
+├── assets/       # Images, fonts, and animations
+├── docs/         # Project documentation
+├── lib/
+│   ├── config/   # Routes and navigation
+│   ├── core/     # Shared services and utilities
+│   ├── features/ # App features
+│   └── shared/   # Reusable widgets
+├── supabase/     # SQL scripts and migrations
+├── test/         # Tests
+├── android/
+├── ios/
+├── linux/
+├── macos/
+├── web/
+├── windows/
+├── pubspec.yaml
+└── README.md
+```
 
-## Run locally
+## 🎥 Demo Video
 
-Fetch the packages:
+- Link: `[https://drive.google.com/drive/u/3/folders/19GK9EIyilDemuU4zgXVVfYJRPNk78sLP]`
+
+## 🌐 API / Backend
+
+- Supabase Auth, Database, Storage, and Realtime
+- Dart marketplace proxy
+
+## 🚀 Getting Started
+
+- Install Flutter SDK (Dart `^3.10.8`)
+- Configure Supabase credentials
+- Install packages and run the app:
 
 ```sh
 flutter pub get
@@ -64,4 +94,6 @@ test/      Tests
 
 ## Author
 
-**Anwaar Mohamed** — Flutter Developer
+**Anwaar Mohamed**
+
+Flutter Developer
