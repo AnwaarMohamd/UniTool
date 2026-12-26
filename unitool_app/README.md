@@ -46,7 +46,7 @@ unitool_app/
 
 ## 🎥 Demo Video
 
-- Link: `[https://drive.google.com/drive/u/3/folders/19GK9EIyilDemuU4zgXVVfYJRPNk78sLP]`
+https://drive.google.com/drive/u/3/folders/19GK9EIyilDemuU4zgXVVfYJRPNk78sLP
 
 ## 🌐 API / Backend
 
