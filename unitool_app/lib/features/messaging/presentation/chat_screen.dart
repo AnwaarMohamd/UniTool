@@ -504,7 +504,7 @@ class _HeaderAvatar extends StatelessWidget {
       child: ClipOval(
         child: hasAvatarUrl
             ? Image.network(
-                normalizedAvatarUrl!,
+                normalizedAvatarUrl,
                 width: 42,
                 height: 42,
                 fit: BoxFit.cover,

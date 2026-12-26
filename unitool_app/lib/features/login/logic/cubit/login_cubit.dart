@@ -8,10 +8,12 @@ class LoginCubit extends Cubit<LoginState> {
 
   final LoginRepo repo;
 
+  final formKey = GlobalKey<FormState>();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   Future<void> login() async {
+    if (!(formKey.currentState?.validate() ?? false)) return;
     if (isClosed) return;
     emit(LoginLoading());
 

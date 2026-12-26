@@ -1,10 +1,20 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
+  final supabaseUrl = const String.fromEnvironment('SUPABASE_URL');
+  final supabaseAnonKey = const String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+    throw StateError(
+      'Run with --dart-define=SUPABASE_URL=... '
+      '--dart-define=SUPABASE_ANON_KEY=...',
+    );
+  }
+
   // Initialize Supabase
   await Supabase.initialize(
-    url: 'https://tshspojyzvcjzwvjmlhk.supabase.co',
-    anonKey: 'sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ',
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
   );
 
   final supabase = Supabase.instance.client;
@@ -24,7 +34,7 @@ Future<void> main() async {
   print('='.padRight(80, '='));
   print('SUPABASE DATABASE AUDIT REPORT');
   print('='.padRight(80, '='));
-  print('Project: tshspojyzvcjzwvjmlhk.supabase.co');
+  print('Project: $supabaseUrl');
   print('Date: ${DateTime.now()}');
   print('='.padRight(80, '='));
 

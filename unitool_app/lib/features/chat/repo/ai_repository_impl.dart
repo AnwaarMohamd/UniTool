@@ -4,8 +4,10 @@ import 'package:unitool_app/features/chat/repo/ai_repository.dart';
 
 class AiRepositoryImpl implements AiRepository {
   AiRepositoryImpl() {
-    OpenAI.apiKey = ApiKeys.groqApiKey;
-    OpenAI.baseUrl = "https://api.groq.com/openai";
+    if (ApiKeys.hasGroqApiKey) {
+      OpenAI.apiKey = ApiKeys.groqApiKey;
+      OpenAI.baseUrl = "https://api.groq.com/openai";
+    }
   }
 
   final List<OpenAIChatCompletionChoiceMessageModel> _chatHistory = [
@@ -62,6 +64,10 @@ class AiRepositoryImpl implements AiRepository {
 
   @override
   Future<String> getAiResponse(String message) async {
+    if (!ApiKeys.hasGroqApiKey) {
+      return 'The AI assistant is not configured yet. Please add GROQ_API_KEY before using this feature.';
+    }
+
     try {
       _chatHistory.add(
         OpenAIChatCompletionChoiceMessageModel(
@@ -94,6 +100,11 @@ class AiRepositoryImpl implements AiRepository {
 
   @override
   Stream<String> getStreamingResponse(String message) async* {
+    if (!ApiKeys.hasGroqApiKey) {
+      yield 'The AI assistant is not configured yet. Please add GROQ_API_KEY before using this feature.';
+      return;
+    }
+
     try {
       await for (final text in _streamResponse(message)) {
         yield text;

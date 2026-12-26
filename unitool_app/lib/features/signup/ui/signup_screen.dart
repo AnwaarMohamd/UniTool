@@ -49,7 +49,7 @@ class _SignupViewState extends State<_SignupView> {
           context,
           title: "Sign Up Failed",
           message: state.errorMessage!,
-          onPressed: () => cubit.emit(state.copyWith(errorMessage: null)),
+          onPressed: cubit.clearError,
         );
       });
     }
@@ -102,13 +102,7 @@ class _SignupViewState extends State<_SignupView> {
                 AppButton(
                   text: state.step == 2 ? "Finish" : "Next",
                   isLoading: state.loading,
-                  onPressed: () async {
-                    if (state.step == 2) {
-                      await cubit.submit();
-                    } else {
-                      cubit.nextStep();
-                    }
-                  },
+                  onPressed: cubit.nextStep,
                 ),
 
                 const SizedBox(height: 12),

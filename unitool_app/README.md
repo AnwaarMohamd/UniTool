@@ -1,16 +1,88 @@
-# unitool_app
+# UniTool
 
-A new Flutter project.
+A Flutter marketplace for university students to rent, buy, sell, and request academic tools.
 
-## Getting Started
+## ✨ Features
 
-This project is a starting point for a Flutter application.
+- Browse, search, and filter tools
+- List tools for rent or sale
+- Manage listings, orders, and rentals
+- Chat and notifications
+- UniShare requests and offers
+- AI assistant
+- Student accounts and profiles
 
-A few resources to get you started if this is your first Flutter project:
+## 🛠 Tech Stack
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- Flutter and Dart
+- Supabase
+- Bloc / Cubit
+- SQLite and SharedPreferences
+- OpenStreetMap
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 📂 Project Structure
+
+```text
+unitool_app/
+├── api/          # Marketplace proxy
+├── assets/       # Images, fonts, and animations
+├── docs/         # Project documentation
+├── lib/
+│   ├── config/   # Routes and navigation
+│   ├── core/     # Shared services and utilities
+│   ├── features/ # App features
+│   └── shared/   # Reusable widgets
+├── supabase/     # SQL scripts and migrations
+├── test/         # Tests
+├── android/
+├── ios/
+├── linux/
+├── macos/
+├── web/
+├── windows/
+├── pubspec.yaml
+└── README.md
+```
+
+## 🎥 Demo Video
+
+- Link: `[https://drive.google.com/drive/u/3/folders/19GK9EIyilDemuU4zgXVVfYJRPNk78sLP]`
+
+## 🌐 API / Backend
+
+- Supabase Auth, Database, Storage, and Realtime
+- Dart marketplace proxy
+
+## 🚀 Getting Started
+
+- Install Flutter SDK (Dart `^3.10.8`)
+- Configure Supabase credentials
+- Install packages and run the app:
+
+```bash
+flutter pub get
+flutter run --dart-define=SUPABASE_URL=your_supabase_url --dart-define=SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+## 📦 Dependencies
+
+- `bloc`, `flutter_bloc`, `equatable`
+- `supabase_flutter`, `dart_openai`
+- `shared_preferences`, `sqflite`, `path_provider`
+- `image_picker`, `file_picker`
+- `flutter_map`, `latlong2`
+- `flutter_stripe`, `share_plus`, `uuid`, `intl`
+- `lottie`, `animate_do`, `smooth_page_indicator`, `shimmer`
+- `cached_network_image`, `google_fonts`
+- `cupertino_icons`, `remixicon`, `unicons`
+
+## 📌 Notes
+
+- Supabase credentials are configured using Dart defines.
+- Built using Bloc/Cubit and feature-based architecture.
+
+## 👨‍💻 Author
+
+**Anwaar Mohamed**
+
+Flutter Developer

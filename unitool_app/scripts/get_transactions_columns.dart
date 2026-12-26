@@ -1,9 +1,19 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
+  final supabaseUrl = const String.fromEnvironment('SUPABASE_URL');
+  final supabaseAnonKey = const String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+    throw StateError(
+      'Run with --dart-define=SUPABASE_URL=... '
+      '--dart-define=SUPABASE_ANON_KEY=...',
+    );
+  }
+
   await Supabase.initialize(
-    url: 'https://tshspojyzvcjzwvjmlhk.supabase.co',
-    anonKey: 'sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ',
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
   );
 
   final supabase = Supabase.instance.client;

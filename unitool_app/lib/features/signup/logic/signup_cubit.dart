@@ -1,5 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:unitool_app/core/helpers/app_regex.dart';
 import 'package:unitool_app/features/signup/data/repos/signup_repository.dart';
 import 'signup_state.dart';
 
@@ -8,10 +9,15 @@ class SignupCubit extends Cubit<SignupState> {
 
   SignupCubit() : super(const SignupState());
 
-  // ==================== Navigation ====================
   void nextStep() {
     if (isClosed) return;
-    if (!validateStep()) return;
+
+    final validationMessage = validateStep();
+    if (validationMessage != null) {
+      emit(state.copyWith(errorMessage: validationMessage));
+      return;
+    }
+
     if (state.step < 2) {
       emit(state.copyWith(step: state.step + 1));
     } else {
@@ -26,25 +32,24 @@ class SignupCubit extends Cubit<SignupState> {
     }
   }
 
-  // ==================== Update Methods ====================
-  void updateName(String v) {
+  void updateName(String value) {
     if (isClosed) return;
-    emit(state.copyWith(name: v));
+    emit(state.copyWith(name: value));
   }
 
-  void updateEmail(String v) {
+  void updateEmail(String value) {
     if (isClosed) return;
-    emit(state.copyWith(email: v));
+    emit(state.copyWith(email: value));
   }
 
-  void updateUniversity(String v) {
+  void updateUniversity(String value) {
     if (isClosed) return;
-    emit(state.copyWith(university: v, faculty: null));
+    emit(state.copyWith(university: value, faculty: null));
   }
 
-  void updateFaculty(String v) {
+  void updateFaculty(String value) {
     if (isClosed) return;
-    emit(state.copyWith(faculty: v));
+    emit(state.copyWith(faculty: value));
   }
 
   void updateImage(String path) {
@@ -52,14 +57,14 @@ class SignupCubit extends Cubit<SignupState> {
     emit(state.copyWith(idImagePath: path));
   }
 
-  void updatePassword(String v) {
+  void updatePassword(String value) {
     if (isClosed) return;
-    emit(state.copyWith(password: v));
+    emit(state.copyWith(password: value));
   }
 
-  void updateConfirm(String v) {
+  void updateConfirm(String value) {
     if (isClosed) return;
-    emit(state.copyWith(confirmPassword: v));
+    emit(state.copyWith(confirmPassword: value));
   }
 
   void updateTermsAgreement(bool? value) {
@@ -72,31 +77,21 @@ class SignupCubit extends Cubit<SignupState> {
     emit(state.copyWith(errorMessage: null));
   }
 
-  // ==================== Check Google User====================
-
   Future<void> checkGoogleUser() async {
     final user = Supabase.instance.client.auth.currentUser;
 
-    if (user != null) {
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          step: 1,
+    if (user == null || isClosed) return;
 
-          name:
-              user.userMetadata?['full_name'] ??
-              user.userMetadata?['name'] ??
-              '',
-
-          email: user.email ?? '',
-
-          isGoogleUser: true,
-        ),
-      );
-    }
+    emit(
+      state.copyWith(
+        step: 1,
+        name: user.userMetadata?['full_name'] ?? user.userMetadata?['name'] ?? '',
+        email: user.email ?? '',
+        isGoogleUser: true,
+      ),
+    );
   }
 
-  // ==================== Google Sign Up ====================
   Future<void> signUpWithGoogle() async {
     if (isClosed) return;
     emit(state.copyWith(loading: true, errorMessage: null));
@@ -104,8 +99,7 @@ class SignupCubit extends Cubit<SignupState> {
     try {
       await _repository.signInWithGoogle();
       final user = Supabase.instance.client.auth.currentUser;
-      if (user != null) {
-        if (isClosed) return;
+      if (user != null && !isClosed) {
         emit(
           state.copyWith(
             step: 1,
@@ -118,120 +112,108 @@ class SignupCubit extends Cubit<SignupState> {
           ),
         );
       }
-    } catch (e) {
+    } catch (error) {
       if (isClosed) return;
-      emit(
-        state.copyWith(errorMessage: "Google Sign In failed: ${e.toString()}"),
-      );
+      emit(state.copyWith(errorMessage: 'Google Sign In failed: $error'));
     } finally {
-      if (isClosed) return;
-      emit(state.copyWith(loading: false));
+      if (!isClosed) emit(state.copyWith(loading: false));
     }
   }
 
-  // ==================== Validation ====================
-  bool validateStep() {
+  String? validateStep() {
     switch (state.step) {
       case 0:
-        return state.name.trim().isNotEmpty &&
-            state.email.contains('@') &&
-            state.email.contains('.');
+        if (state.name.trim().length < 3) {
+          return 'Full name must be at least 3 characters.';
+        }
+        if (!AppRegex.isEmailValid(state.email.trim())) {
+          return 'Enter a valid university email.';
+        }
+        return null;
       case 1:
-        return state.university != null &&
-            state.faculty != null &&
-            state.idImagePath != null;
+        if (state.university == null) {
+          return 'Please select your university.';
+        }
+        if (state.faculty == null) {
+          return 'Please select your faculty.';
+        }
+        if (state.idImagePath == null) {
+          return 'Please upload your student ID.';
+        }
+        return null;
       case 2:
-        return state.password.length >= 8 &&
-            state.password == state.confirmPassword &&
-            state.agreeToTerms;
+        if (!state.isGoogleUser && !AppRegex.isPasswordValid(state.password)) {
+          return 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.';
+        }
+        if (!state.isGoogleUser && state.password != state.confirmPassword) {
+          return 'Passwords do not match.';
+        }
+        if (!state.agreeToTerms) {
+          return 'You must agree to the Terms and Privacy Policy.';
+        }
+        return null;
       default:
-        return false;
+        return 'Invalid signup step.';
     }
   }
 
-  // ==================== Final Submit ====================
-  // داخل submit()
   Future<void> submit() async {
-    print("SUBMIT START");
-
     if (isClosed) return;
+
+    final validationMessage = validateStep();
+    if (validationMessage != null) {
+      emit(state.copyWith(errorMessage: validationMessage));
+      return;
+    }
+
     emit(state.copyWith(loading: true, errorMessage: null));
 
     try {
-      User? currentUser;
+      final User currentUser;
 
-      /// EMAIL SIGNUP
-      if (!state.isGoogleUser) {
-        print("EMAIL SIGNUP");
-
-        final response = await _repository.signUpWithEmail(
-          email: state.email,
-          password: state.password,
-          fullName: state.name,
-        );
-
-        currentUser = response.user;
-
-        print("USER => $currentUser");
-
-        if (currentUser == null) {
-          throw Exception("Failed to create account");
+      if (state.isGoogleUser) {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user == null) {
+          throw Exception('Google authentication failed');
         }
+        currentUser = user;
       } else {
-        print("GOOGLE USER");
-
-        currentUser = Supabase.instance.client.auth.currentUser;
-
-        print("CURRENT USER => $currentUser");
-
-        if (currentUser == null) {
-          throw Exception("Google authentication failed");
-        }
-      }
-
-      /// IMAGE
-      String? imageUrl;
-
-      if (state.idImagePath != null) {
-        print("UPLOAD IMAGE");
-
-        imageUrl = await _repository.uploadStudentId(
-          state.idImagePath!,
-          currentUser.id,
+        final response = await _repository.signUpWithEmail(
+          email: state.email.trim(),
+          password: state.password,
+          fullName: state.name.trim(),
         );
 
-        print("IMAGE URL => $imageUrl");
+        final user = response.user;
+        if (user == null) {
+          throw Exception('Failed to create account');
+        }
+        currentUser = user;
       }
 
-      /// SAVE PROFILE
-      print("SAVE PROFILE");
+      final imageUrl = state.idImagePath == null
+          ? null
+          : await _repository.uploadStudentId(
+              state.idImagePath!,
+              currentUser.id,
+            );
 
       await _repository.saveUserProfile(
         userId: currentUser.id,
-
-        fullName: state.name,
-
-        email: state.email,
-
+        fullName: state.name.trim(),
+        email: state.email.trim(),
         university: state.university!,
-
         faculty: state.faculty!,
-
         studentIdUrl: imageUrl ?? '',
       );
 
-      print("PROFILE SAVED");
-
       if (isClosed) return;
       emit(state.copyWith(success: true));
-    } catch (e) {
-      print("ERROR => $e");
-
+    } catch (error) {
       if (isClosed) return;
-      emit(state.copyWith(errorMessage: e.toString()));
+      emit(state.copyWith(errorMessage: error.toString()));
     } finally {
-      if (isClosed) return;
-      emit(state.copyWith(loading: false));
+      if (!isClosed) emit(state.copyWith(loading: false));
     }
   }
 }

@@ -14,38 +14,43 @@ class LoginForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<LoginCubit>();
 
-    return Column(
-      children: [
-        AppTextField(
-          controller: cubit.emailController,
-          hint: "University Email",
-          icon: Icons.email_outlined,
-        ),
+    return Form(
+      key: cubit.formKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      child: Column(
+        children: [
+          AppTextField(
+            controller: cubit.emailController,
+            hint: "University Email",
+            icon: Icons.email_outlined,
+            fieldType: FieldType.email,
+            keyboardType: TextInputType.emailAddress,
+          ),
 
-        AppSpacing.verticalS16,
+          AppSpacing.verticalS16,
 
-        AppTextField(
-          controller: cubit.passwordController,
-          hint: "Password",
-          icon: Icons.lock_outline,
-          isPassword: true,
-        ),
+          AppTextField(
+            controller: cubit.passwordController,
+            hint: "Password",
+            icon: Icons.lock_outline,
+            isPassword: true,
+            fieldType: FieldType.password,
+          ),
 
-        Align(
-          alignment: Alignment.centerRight,
+          Align(
+            alignment: Alignment.centerRight,
 
-          child: TextButton(
-            onPressed: () {
-              
-            },
+            child: TextButton(
+              onPressed: null,
 
-            child: const Text(
-              "Forgot Password?",
-              style: TextStyle(color: AppColors.primary),
+              child: const Text(
+                "Forgot Password?",
+                style: TextStyle(color: AppColors.primary),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

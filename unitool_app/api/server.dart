@@ -4,10 +4,10 @@ import 'dart:convert';
 Future<void> main(List<String> arguments) async {
   final supabaseUrl =
       _getEnv('SUPABASE_URL', arguments) ??
-      'https://tshspojyzvcjzwvjmlhk.supabase.co';
+      (throw StateError('SUPABASE_URL is required.'));
   final supabaseAnonKey =
       _getEnv('SUPABASE_ANON_KEY', arguments) ??
-      'sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ';
+      (throw StateError('SUPABASE_ANON_KEY is required.'));
 
   final portString = _getEnv('PORT', arguments) ?? '8080';
   final port = int.tryParse(portString) ?? 8080;

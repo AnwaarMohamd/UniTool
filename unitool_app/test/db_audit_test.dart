@@ -3,13 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
-  test('fetch OpenAPI spec', () async {
-    final url = Uri.parse('https://tshspojyzvcjzwvjmlhk.supabase.co/rest/v1/');
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  test(
+    'fetch OpenAPI spec',
+    () async {
+    final url = Uri.parse('$supabaseUrl/rest/v1/');
     final response = await http.get(
       url,
       headers: {
-        'apikey': 'sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ',
-        'Authorization': 'Bearer sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ',
+        'apikey': supabaseAnonKey,
+        'Authorization': 'Bearer $supabaseAnonKey',
       },
     );
 
@@ -47,5 +52,9 @@ void main() {
         print('  • $propName: type=$type, format=$format ($description)');
       }
     }
-  });
+    },
+    skip: supabaseUrl.isEmpty || supabaseAnonKey.isEmpty
+        ? 'SUPABASE_URL and SUPABASE_ANON_KEY are required.'
+        : false,
+  );
 }

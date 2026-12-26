@@ -1,3 +1,5 @@
 class ApiKeys {
-  static const String groqApiKey = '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';
+  static const String groqApiKey = String.fromEnvironment('GROQ_API_KEY');
+
+  static bool get hasGroqApiKey => groqApiKey.trim().isNotEmpty;
 }

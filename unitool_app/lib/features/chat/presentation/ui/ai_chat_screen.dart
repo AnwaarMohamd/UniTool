@@ -556,7 +556,7 @@ class _LoadingIndicator extends StatelessWidget {
 class _ChatBubble extends StatelessWidget {
   final AiChatMessage message;
   final bool isStreaming;
-  const _ChatBubble({required this.message , this.isStreaming = false});
+  const _ChatBubble({required this.message});
 
   @override
   Widget build(BuildContext context) {

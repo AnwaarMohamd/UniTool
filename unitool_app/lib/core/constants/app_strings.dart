@@ -1,6 +1,10 @@
 class AppStrings {
-  static String supabaseUrl = 'https://tshspojyzvcjzwvjmlhk.supabase.co';
-  static String supabaseKey = 'sb_publishable_Mo-TK0EusbTq8bTJT-QBmQ_tzpFQ6nZ';
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
   // Google OAuth
-  static const String googleRedirectUrl = 'com.unitool.app://login-callback'; 
+  static const String googleRedirectUrl = 'com.unitool.app://login-callback';
+
+  static bool get hasSupabaseConfig =>
+      supabaseUrl.trim().isNotEmpty && supabaseKey.trim().isNotEmpty;
 }

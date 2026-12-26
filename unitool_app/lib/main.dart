@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,6 +17,11 @@ void main() async {
 
   /// Cache Helper
   await CacheHelper.init();
+
+  if (!AppStrings.hasSupabaseConfig) {
+    runApp(const _MissingConfigurationApp());
+    return;
+  }
 
   /// Supabase
   await Supabase.initialize(
@@ -40,6 +44,30 @@ void main() async {
   };
 
   runApp(const UniToolApp());
+}
+
+class _MissingConfigurationApp extends StatelessWidget {
+  const _MissingConfigurationApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Missing Supabase configuration. Run with '
+              '--dart-define=SUPABASE_URL=... and '
+              '--dart-define=SUPABASE_ANON_KEY=...',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class UniToolApp extends StatefulWidget {
